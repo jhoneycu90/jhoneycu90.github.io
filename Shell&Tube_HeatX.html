@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shell & Tube Heat Exchanger Sizing Calculator</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --border-color: #dce1e8;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #1d4ed8;
+      --accent-teal: #0d9488;
+      --accent-amber: #d97706;
+      --accent-red: #dc2626;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    /* Header Bar matching Evaporative Cooling Chart */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--bg-card);
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .title-group p {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      padding: 8px 14px;
+      font-size: 0.825rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: #fff;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    button.primary {
+      background: var(--accent-blue);
+      color: #fff;
+      border-color: var(--accent-blue);
+    }
+
+    button.primary:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    /* Main Grid Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+
+    /* Form Controls */
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .control-group label span.unit {
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    input[type="number"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      background: #f8fafc;
+    }
+
+    input[type="number"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+      background: #fff;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--accent-blue);
+    }
+
+    .kpi-box.teal { border-top-color: var(--accent-teal); }
+    .kpi-box.amber { border-top-color: var(--accent-amber); }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 4px;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Matrix / Sensitivity Table */
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    td.row-header {
+      background: #f8fafc;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(0,0,0,0.1);
+    }
+
+    .hatched-warning {
+      background: repeating-linear-gradient(
+        45deg,
+        #fee2e2,
+        #fee2e2 6px,
+        #fecaca 6px,
+        #fecaca 12px
+      );
+      color: #991b1b;
+      font-weight: 600;
+    }
+
+    /* Intermediate Diagnostics Grid */
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      font-size: 0.875rem;
+    }
+
+    .diag-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .diag-item span:last-child {
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+<!-- PORTFOLIO-NAV-STYLE:START -->
+<style>
+  .pfnav { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 16px;
+    background: #0f172a; color: #e2e8f0; font: 500 0.82rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+  .pfnav * { box-sizing: border-box; }
+  .pfnav-brand { color: #fff; font-weight: 700; text-decoration: none; margin-right: 10px; white-space: nowrap; letter-spacing: 0.01em; }
+  .pfnav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .pfnav-links::-webkit-scrollbar { display: none; }
+  .pfnav a.pfnav-link { color: #cbd5e1; text-decoration: none; padding: 7px 11px; border-radius: 6px; white-space: nowrap; }
+  .pfnav a.pfnav-link:hover { background: #1e293b; color: #fff; }
+  .pfnav a.pfnav-link[aria-current="page"] { background: #2563eb; color: #fff; }
+  .pfnav a:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+  .pfnav-sep { width: 1px; height: 18px; background: #334155; margin: 0 6px; flex: none; }
+  html { scroll-padding-top: 56px; }
+  body { margin-top: 56px !important; }
+  @media (max-width: 640px) { .pfnav-brand span { display: none; } .pfnav { padding: 0 8px; } }
+  @media print { .pfnav { display: none !important; } body { margin-top: 0 !important; } }
+</style>
+<!-- PORTFOLIO-NAV-STYLE:END -->
+</head>
+<body>
+<!-- PORTFOLIO-NAV:START -->
+<nav class="pfnav" aria-label="Portfolio navigation"><a class="pfnav-brand" href="index.html" title="Back to the portfolio home page">J. Honeycutt<span> · Engineering Calculators</span></a><div class="pfnav-links"><a class="pfnav-link" href="index.html">Home</a><span class="pfnav-sep" aria-hidden="true"></span><a class="pfnav-link" href="Evaporative_Cooling.html">Evaporative Cooling</a><a class="pfnav-link" href="Dehumidification.html">Dehumidifier</a><a class="pfnav-link" href="Duct_Network_Solver.html">Duct Network</a><a class="pfnav-link" href="Shell%26Tube_HeatX.html" aria-current="page">Shell &amp; Tube HX</a><a class="pfnav-link" href="Engineering_Curve_Fitter.html">Curve Fitter</a></div></nav>
+<!-- PORTFOLIO-NAV:END -->
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Shell &amp; Tube Heat Exchanger Performance Calculator</h1>
+        <p>Autoclave Nitrogen Vent Gas Cooling &amp; Sizing Matrix (SCH 40 Shell)</p>
+      </div>
+      <div class="toolbar">
+        <button id="btnReset" type="button">Reset Defaults</button>
+        <button id="btnExportCSV" type="button">Export CSV</button>
+        <button id="btnSaveJSON" type="button">Save JSON Project</button>
+        <button id="btnLoadJSON" type="button">Load JSON Project</button>
+        <button class="primary" id="btnPrint" type="button">Export PDF / Print</button>
+        <input type="file" id="fileInput" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <div id="statusMessage" class="status-message" role="alert" aria-live="polite" hidden></div>
+
+    <div class="dashboard-grid">
+      <aside>
+        <div class="card">
+          <div class="card-title">Autoclave &amp; N₂ Process Inputs</div>
+          <div class="control-group">
+            <label for="n2Tmax">N₂ Inlet Temp <span class="unit">(°F)</span></label>
+            <input type="number" id="n2Tmax" value="850" step="10" />
+          </div>
+          <div class="control-group">
+            <label for="targetT">N₂ Target Outlet Temp <span class="unit">(°F)</span></label>
+            <input type="number" id="targetT" value="350" step="10" />
+          </div>
+          <div class="control-group">
+            <label for="pDrop">Pressure Drop Rate <span class="unit">(psi/min)</span></label>
+            <input type="number" id="pDrop" value="15" step="1" />
+          </div>
+          <div class="control-group">
+            <label for="volGal">Autoclave Volume <span class="unit">(gallons)</span></label>
+            <input type="number" id="volGal" value="8123" step="100" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Cooling Water &amp; Geometry</div>
+          <div class="control-group">
+            <label for="waterFlow">Water Flow Rate <span class="unit">(gpm)</span></label>
+            <input type="number" id="waterFlow" value="20" step="1" />
+          </div>
+          <div class="control-group">
+            <label for="tWater1">Water Inlet Temp <span class="unit">(°F)</span></label>
+            <input type="number" id="tWater1" value="100" step="5" />
+          </div>
+          <div class="control-group">
+            <label for="maxWaterOut">Max Acceptable Water Outlet <span class="unit">(°F)</span></label>
+            <input type="number" id="maxWaterOut" value="140" step="5" />
+          </div>
+          <div class="control-group">
+            <label for="ventD">Vent Pipe ID <span class="unit">(in)</span></label>
+            <input type="number" id="ventD" value="2.067" step="0.01" />
+          </div>
+          <div class="control-group">
+            <label for="hxSize">Shell ID (SCH 40) <span class="unit">(in)</span></label>
+            <input type="number" id="hxSize" value="6.065" step="0.05" />
+          </div>
+          <div class="control-group">
+            <label for="tubeSpec">Tube Specification (OD × Wall)</label>
+            <select id="tubeSpec">
+              <option value="0.75,0.62,0.065">3/4&quot; OD × 0.065&quot; wall (ID 0.620&quot;)</option>
+              <option value="1,0.87,0.065" selected>1&quot; OD × 0.065&quot; wall (ID 0.870&quot;)</option>
+              <option value="1.25,1.12,0.065">1-1/4&quot; OD × 0.065&quot; wall (ID 1.120&quot;)</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <main>
+        <section class="kpi-grid" aria-label="Heat exchanger results">
+          <div class="kpi-box">
+            <div class="kpi-label">Required HX Length</div>
+            <div class="kpi-value" id="kpiLength">—</div>
+            <div class="kpi-sub" id="kpiLengthFt">—</div>
+          </div>
+          <div class="kpi-box teal">
+            <div class="kpi-label">Cooling Load (Q̇)</div>
+            <div class="kpi-value" id="kpiHeatLoad">—</div>
+            <div class="kpi-sub" id="kpiMassFlow">—</div>
+          </div>
+          <div class="kpi-box amber">
+            <div class="kpi-label">Water Outlet Temp</div>
+            <div class="kpi-value" id="kpiWaterOut">—</div>
+            <div class="kpi-sub" id="kpiLMTD">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Tube Bundle Count</div>
+            <div class="kpi-value" id="kpiTubes">—</div>
+            <div class="kpi-sub" id="kpiOverallU">—</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Required Length (in) &amp; Water Outlet Temp Matrix</div>
+          <div class="table-wrapper">
+            <table id="matrixTable" aria-label="Required heat exchanger length and cooling water outlet temperature by pressure drop and water flow"></table>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch" style="background:#dcfce7"></span>Compact (≤ 30 in)</div>
+            <div class="legend-item"><span class="swatch" style="background:#fef9c3"></span>Moderate (31–60 in)</div>
+            <div class="legend-item"><span class="swatch" style="background:#ffedd5"></span>Long (&gt; 60 in)</div>
+            <div class="legend-item"><span class="swatch" style="background:repeating-linear-gradient(45deg,#fee2e2,#fee2e2 6px,#fecaca 6px,#fecaca 12px)"></span>Exceeds max water outlet</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Fluid Dynamics Diagnostics</div>
+          <div class="diag-grid" id="diagGrid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <style>
+    .status-message {
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      border: 1px solid #fca5a5;
+      border-radius: var(--radius);
+      background: #fef2f2;
+      color: #991b1b;
+    }
+
+    .status-message[hidden] { display: none; }
+    .toggle-row input { width: auto; }
+    .cell-compact { background: #dcfce7; }
+    .cell-moderate { background: #fef9c3; }
+    .cell-long { background: #ffedd5; }
+  </style>
+
+  <script>
+    "use strict";
+
+    const DEFAULTS = Object.freeze({
+      n2Tmax: 850,
+      targetT: 350,
+      pDrop: 15,
+      volGal: 8123,
+      waterFlow: 20,
+      tWater1: 100,
+      maxWaterOut: 140,
+      ventD: 2.067,
+      hxSize: 6.065,
+      tubeSpec: "1,0.87,0.065"
+    });
+
+    const TUBE_SPECS = new Set([
+      "0.75,0.62,0.065",
+      "1,0.87,0.065",
+      "1.25,1.12,0.065"
+    ]);
+
+    class CalculationInputError extends Error {}
+
+    function validateInputs(params) {
+      const requiredNumbers = [
+        "n2Tmax", "targetT", "pDrop", "volGal", "waterFlow",
+        "tWater1", "maxWaterOut", "ventD", "hxSize"
+      ];
+
+      for (const key of requiredNumbers) {
+        if (!Number.isFinite(params[key])) {
+          throw new CalculationInputError("Enter a valid number for every input.");
+        }
+      }
+
+      if (params.n2Tmax <= params.targetT) {
+        throw new CalculationInputError("N₂ inlet temperature must be higher than its target outlet temperature.");
+      }
+      if (params.pDrop <= 0 || params.volGal <= 0 || params.waterFlow <= 0) {
+        throw new CalculationInputError("Pressure drop, autoclave volume, and water flow must be greater than zero.");
+      }
+      if (params.ventD <= 0 || params.hxSize <= 0) {
+        throw new CalculationInputError("Vent pipe and shell diameters must be greater than zero.");
+      }
+      if (params.tWater1 >= params.targetT) {
+        throw new CalculationInputError("Water inlet temperature must be lower than the N₂ target outlet temperature for counter-flow operation.");
+      }
+      if (!TUBE_SPECS.has(params.tubeSpec)) {
+        throw new CalculationInputError("Select a supported tube specification.");
+      }
+    }
+
+    function computeHX(params) {
+      validateInputs(params);
+
+      const N_lb = 4.448;
+      const in_ft = 12;
+      const ft_m = 3.2808;
+      const g_ft3 = 7.481;
+      const lb_kg = 2.2046;
+      const R_K = 1.8;
+      const N2TmaxR = params.n2Tmax + 460;
+      const pDropPsf = params.pDrop * in_ft ** 2;
+      const volFt3 = params.volGal / g_ft3;
+      const N2R = (0.2968 * 1000 / N_lb) * (ft_m / lb_kg / R_K);
+      const N2cp = 0.262;
+      const cpWater = 0.998;
+
+      const massFlowRate = (pDropPsf * volFt3) / N2R / N2TmaxR;
+      const qDotRaw = massFlowRate * 60 * N2cp * (params.n2Tmax - params.targetT);
+      const qDotRounded = Math.ceil(qDotRaw / 1000) * 1000;
+      const waterMassFlow = params.waterFlow * 8.345 * 60;
+      const tWater2 = qDotRaw / waterMassFlow / cpWater + params.tWater1;
+      const dt1 = params.n2Tmax - tWater2;
+      const dt2 = params.targetT - params.tWater1;
+
+      if (dt1 <= 0 || dt2 <= 0) {
+        throw new CalculationInputError("The terminal temperature differences are not positive; adjust the water flow or inlet temperatures.");
+      }
+
+      const lmtd = Math.abs(dt1 - dt2) < 1e-10 * Math.max(dt1, dt2)
+        ? (dt1 + dt2) / 2
+        : (dt1 - dt2) / Math.log(dt1 / dt2);
+
+      const [tubeOD, tubeID] = params.tubeSpec.split(",").map(Number);
+      const noOfPipes = Math.ceil(params.ventD ** 2 / tubeID ** 2) + 1;
+      const uN2 = 0.685e-6;
+      const uWater = 1.4e-5;
+      const reN2 = (4 * (massFlowRate / 60)) /
+        (Math.PI * uN2 * (tubeID / 12) * noOfPipes);
+      const shellAreaNumerator = params.hxSize ** 2 - tubeOD ** 2 * noOfPipes;
+
+      if (shellAreaNumerator <= 0) {
+        throw new CalculationInputError("The selected tube bundle does not fit inside the shell.");
+      }
+
+      const hd = shellAreaNumerator /
+        (params.hxSize + tubeOD * noOfPipes) / 12;
+      const shellAreaFt2 = shellAreaNumerator * Math.PI / 4 / 144;
+      const reWater = (waterMassFlow / 3600) * hd / uWater / shellAreaFt2;
+      const nuN2 = 0.023 * reN2 ** 0.8 * 0.706 ** 0.3;
+      const nuWater = 0.023 * reWater ** 0.8 * 4.16 ** 0.4;
+      const hN2 = nuN2 * 0.02554 / (tubeID / 12) * noOfPipes;
+      const hWater = nuWater * 0.3615 / hd;
+      const U = 1 / (1 / hN2 + 1 / hWater);
+      const lengthIn = Math.ceil(
+        (qDotRaw / (U * Math.PI * (tubeID / 12) * lmtd)) * 12
+      );
+
+      if (![massFlowRate, qDotRaw, tWater2, lmtd, reN2, reWater, U, lengthIn]
+        .every(Number.isFinite)) {
+        throw new CalculationInputError("The selected inputs produce a non-finite result. Check the temperatures and geometry.");
+      }
+
+      return {
+        massFlowRate, qDotRaw, qDotRounded, tWater2, lmtd, noOfPipes,
+        tubeOD, tubeID, reN2, reWater, nuN2, nuWater, hN2, hWater, U,
+        lengthIn, hd
+      };
+    }
+
+    function getInputs() {
+      return {
+        n2Tmax: Number.parseFloat(document.getElementById("n2Tmax").value),
+        targetT: Number.parseFloat(document.getElementById("targetT").value),
+        pDrop: Number.parseFloat(document.getElementById("pDrop").value),
+        volGal: Number.parseFloat(document.getElementById("volGal").value),
+        waterFlow: Number.parseFloat(document.getElementById("waterFlow").value),
+        tWater1: Number.parseFloat(document.getElementById("tWater1").value),
+        maxWaterOut: Number.parseFloat(document.getElementById("maxWaterOut").value),
+        ventD: Number.parseFloat(document.getElementById("ventD").value),
+        hxSize: Number.parseFloat(document.getElementById("hxSize").value),
+        tubeSpec: document.getElementById("tubeSpec").value
+      };
+    }
+
+    function setStatus(message) {
+      const status = document.getElementById("statusMessage");
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function clearResults() {
+      for (const id of [
+        "kpiLength", "kpiLengthFt", "kpiHeatLoad", "kpiMassFlow",
+        "kpiWaterOut", "kpiLMTD", "kpiTubes", "kpiOverallU"
+      ]) {
+        document.getElementById(id).textContent = "—";
+      }
+      document.getElementById("diagGrid").replaceChildren();
+      document.getElementById("matrixTable").replaceChildren();
+    }
+
+    function addDiagnostic(container, label, value) {
+      const item = document.createElement("div");
+      item.className = "diag-item";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const result = document.createElement("span");
+      result.textContent = value;
+      item.append(name, result);
+      container.append(item);
+    }
+
+    function renderMatrix(inputs) {
+      const matrix = document.getElementById("matrixTable");
+      const factors = [0.5, 0.75, 1, 1.25, 1.5];
+      const pDrops = factors.map(factor => inputs.pDrop * factor);
+      const gpms = factors.map(factor => inputs.waterFlow * factor);
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      const corner = document.createElement("th");
+      corner.textContent = "Pressure Drop / Water Flow";
+      corner.scope = "col";
+      headerRow.append(corner);
+
+      for (const gpm of gpms) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = `${gpm.toLocaleString(undefined, { maximumFractionDigits: 2 })} gpm`;
+        headerRow.append(th);
+      }
+      head.append(headerRow);
+
+      const body = document.createElement("tbody");
+      for (const pDrop of pDrops) {
+        const row = document.createElement("tr");
+        const rowHeader = document.createElement("th");
+        rowHeader.scope = "row";
+        rowHeader.className = "row-header";
+        rowHeader.textContent = `${pDrop.toLocaleString(undefined, { maximumFractionDigits: 2 })} psi/min`;
+        row.append(rowHeader);
+
+        for (const waterFlow of gpms) {
+          const cell = document.createElement("td");
+          let result;
+          try {
+            result = computeHX({ ...inputs, pDrop, waterFlow });
+          } catch (error) {
+            if (!(error instanceof CalculationInputError)) throw error;
+            cell.className = "hatched-warning";
+            cell.textContent = "Unavailable";
+            cell.title = error.message;
+            cell.setAttribute("aria-label", `Unavailable: ${error.message}`);
+            row.append(cell);
+            continue;
+          }
+
+          const overTemp = result.tWater2 > inputs.maxWaterOut;
+          cell.className = overTemp
+            ? "hatched-warning"
+            : result.lengthIn <= 30
+              ? "cell-compact"
+              : result.lengthIn <= 60
+                ? "cell-moderate"
+                : "cell-long";
+
+          const length = document.createElement("strong");
+          length.textContent = `${result.lengthIn} in`;
+          const waterOut = document.createElement("span");
+          waterOut.style.fontSize = "0.75rem";
+          waterOut.textContent = `${result.tWater2.toFixed(1)} °F`;
+          cell.append(length, document.createElement("br"), waterOut);
+          row.append(cell);
+        }
+        body.append(row);
+      }
+      matrix.replaceChildren(head, body);
+    }
+
+    function render() {
+      try {
+        const inputs = getInputs();
+        const result = computeHX(inputs);
+
+        setStatus("");
+        document.getElementById("kpiLength").textContent = `${result.lengthIn} in`;
+        document.getElementById("kpiLengthFt").textContent =
+          `${(result.lengthIn / 12).toFixed(2)} ft active tube length`;
+        document.getElementById("kpiHeatLoad").textContent =
+          `${result.qDotRounded.toLocaleString()} Btu/hr`;
+        document.getElementById("kpiMassFlow").textContent =
+          `${result.massFlowRate.toFixed(1)} lb/min N₂ flow`;
+        document.getElementById("kpiWaterOut").textContent =
+          `${result.tWater2.toFixed(1)} °F`;
+        document.getElementById("kpiLMTD").textContent =
+          `LMTD: ${result.lmtd.toFixed(1)} °F`;
+        document.getElementById("kpiTubes").textContent =
+          `${result.noOfPipes} tubes`;
+        document.getElementById("kpiOverallU").textContent =
+          `U: ${result.U.toFixed(1)} Btu/(hr·ft²·°F)`;
+
+        const diagnostics = document.getElementById("diagGrid");
+        diagnostics.replaceChildren();
+        addDiagnostic(diagnostics, "N₂ Reynolds (Re)",
+          result.reN2.toLocaleString(undefined, { maximumFractionDigits: 0 }));
+        addDiagnostic(diagnostics, "Water Reynolds (Re)",
+          result.reWater.toLocaleString(undefined, { maximumFractionDigits: 0 }));
+        addDiagnostic(diagnostics, "N₂ Nusselt (Nu)", result.nuN2.toFixed(1));
+        addDiagnostic(diagnostics, "Water Nusselt (Nu)", result.nuWater.toFixed(1));
+        addDiagnostic(diagnostics, "Effective h_N₂",
+          `${result.hN2.toFixed(1)} Btu/(hr·ft²·°F)`);
+        addDiagnostic(diagnostics, "Shell h_water",
+          `${result.hWater.toFixed(1)} Btu/(hr·ft²·°F)`);
+        addDiagnostic(diagnostics, "Shell Hydraulic Diameter",
+          `${(result.hd * 12).toFixed(3)} in`);
+        addDiagnostic(diagnostics, "Exact Heat Duty",
+          `${result.qDotRaw.toLocaleString(undefined, { maximumFractionDigits: 0 })} Btu/hr`);
+
+        renderMatrix(inputs);
+      } catch (error) {
+        if (!(error instanceof CalculationInputError)) throw error;
+        clearResults();
+        setStatus(error.message);
+      }
+    }
+
+    function downloadFile(filename, contents, type) {
+      const url = URL.createObjectURL(new Blob([contents], { type }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function validateProject(data) {
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("The selected project file must contain a JSON object.");
+      }
+
+      const keys = Object.keys(DEFAULTS);
+      if (keys.some(key => !Object.prototype.hasOwnProperty.call(data, key)) ||
+          Object.keys(data).some(key => !keys.includes(key))) {
+        throw new Error("The selected file does not contain a complete heat exchanger project.");
+      }
+
+      for (const key of keys) {
+        if (key === "tubeSpec") {
+          if (!TUBE_SPECS.has(data[key])) {
+            throw new Error("The project file contains an unsupported tube specification.");
+          }
+        } else if (typeof data[key] !== "number" || !Number.isFinite(data[key])) {
+          throw new Error(`The project file contains an invalid value for ${key}.`);
+        }
+      }
+
+      computeHX(data);
+    }
+
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+      input.addEventListener("input", render);
+    });
+    document.querySelectorAll('select, input[type="checkbox"]').forEach(input => {
+      input.addEventListener("change", render);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      for (const [id, value] of Object.entries(DEFAULTS)) {
+        const input = document.getElementById(id);
+        if (input.type === "checkbox") input.checked = value;
+        else input.value = value;
+      }
+      render();
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+    document.getElementById("btnSaveJSON").addEventListener("click", () => {
+      downloadFile("heat_exchanger_project.json",
+        JSON.stringify(getInputs(), null, 2), "application/json");
+    });
+
+    document.getElementById("btnLoadJSON").addEventListener("click", () => {
+      document.getElementById("fileInput").click();
+    });
+    document.getElementById("fileInput").addEventListener("change", event => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const project = JSON.parse(reader.result);
+          validateProject(project);
+          for (const [id, value] of Object.entries(project)) {
+            const input = document.getElementById(id);
+            if (input.type === "checkbox") input.checked = value;
+            else input.value = value;
+          }
+          render();
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Unable to load the project file.");
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.onerror = () => {
+        setStatus("The project file could not be read.");
+        event.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("btnExportCSV").addEventListener("click", () => {
+      const rows = Array.from(document.querySelectorAll("#matrixTable tr")).map(row =>
+        Array.from(row.querySelectorAll("th, td")).map(cell => {
+          const value = cell.innerText.replace(/\r?\n/g, " | ");
+          return `"${value.replace(/"/g, '""')}"`;
+        }).join(",")
+      );
+      if (!rows.length) {
+        setStatus("There are no valid results to export. Correct the inputs and try again.");
+        return;
+      }
+      downloadFile("hx_sizing_matrix.csv", rows.join("\r\n"), "text/csv;charset=utf-8");
+    });
+
+    render();
+  </script>
+</body>
+</html>

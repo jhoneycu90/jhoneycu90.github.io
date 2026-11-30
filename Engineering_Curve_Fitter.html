@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Engineering Curve Fitter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 20px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+      background: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    .controls label {
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .controls input[type="number"] {
+      width: 54px;
+      padding: 4px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .controls input[type="text"] {
+      width: 40%-10px;
+      min-width: 120px;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .controls input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: #cbd5e1;
+      margin: 0 2px;
+    }
+    button {
+      padding: 7px 13px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      background: #2563eb;
+      color: #fff;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    button.reset {
+      background: #64748b;
+    }
+    button.excel {
+      background: #059669;
+    }
+    button.pdf {
+      background: #dc2626;
+    }
+    .series-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .visibility-toggle-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 13px;
+      cursor: pointer;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    .visibility-toggle-btn:hover {
+      background: #e2e8f0;
+    }
+    .visibility-toggle-btn.is-hidden {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+    th.series-dimmed {
+      opacity: 0.55;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel {
+      background: #fff;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 4px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 4px;
+      text-align: center;
+      min-width: 70px;
+      position: relative;
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 13px;
+    }
+    td.data-cell {
+      user-select: none;
+      cursor: cell;
+    }
+    td.data-cell.cell-selected {
+      background-color: #dbeafe !important;
+      box-shadow: inset 0 0 0 1.5px #2563eb;
+    }
+    .series-header {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: stretch;
+    }
+    .series-title-row {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .symbol-picker-trigger {
+      padding: 3px 6px;
+      min-width: 27px;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.1;
+    }
+    .symbol-picker-trigger:hover {
+      background: #e2e8f0;
+    }
+    .symbol-popover {
+      position: fixed;
+      z-index: 1000;
+      width: 224px;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .symbol-popover[hidden] {
+      display: none;
+    }
+    .symbol-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+    .symbol-grid button {
+      padding: 4px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+    .symbol-grid button:hover,
+    .symbol-grid button:focus-visible {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+    .series-color-input {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .series-name-input {
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      width: 85px;
+      flex: 1;
+    }
+    .deg-input {
+      width: 44px;
+      padding: 4px;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      font-size: 12px;
+      text-align: center;
+    }
+    td input.grid-input {
+      width: 94%;
+      border: none;
+      text-align: center;
+      font-family: monospace;
+      font-size: 13px;
+      padding: 3px;
+      background: transparent;
+      color: #0f172a;
+    }
+    td input.grid-input:focus {
+      outline: 2px solid #2563eb;
+      background: #eff6ff;
+      border-radius: 2px;
+    }
+    /* Hide number input spinners so up/down arrows navigate cells cleanly */
+    td input.grid-input::-webkit-outer-spin-button,
+    td input.grid-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    td input.grid-input[type=number] {
+      appearance: textfield;
+    }
+    tr.forecast-row {
+      background: #fefce8;
+    }
+    tr.forecast-row td:first-child {
+      font-weight: 700;
+      font-size: 11px;
+      color: #854d0e;
+    }
+    .forecast-out {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      background: #fef9c3;
+    }
+    select {
+      padding: 4px;
+      border-radius: 4px;
+      border: 1px solid #94a3b8;
+      font-size: 12px;
+      background: #fff;
+      max-width: 145px;
+    }
+    .eq-box {
+      font-family: monospace;
+      font-size: 11.5px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 5px 6px;
+      border-radius: 4px;
+      text-align: left;
+      line-height: 1.4;
+      min-height: 38px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .eq-text {
+      flex: 1;
+      word-break: break-word;
+    }
+    .copy-formula-btn {
+      padding: 3px 7px;
+      font-size: 11px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .copy-formula-btn:hover {
+      background: #e2e8f0;
+    }
+    .copy-formula-btn.copied {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .chart-wrapper {
+      width: 100%;
+      height: 520px;
+      position: relative;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      background: #fff;
+    }
+    @media print {
+      @page {
+        size: landscape;
+        margin: 0.4in;
+      }
+
+      .controls, .copy-formula-btn,
+      .symbol-picker-trigger, .symbol-popover {
+        display: none !important;
+      }
+
+      .workspace {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      .panel {
+        box-shadow: none;
+        border: 1px solid #ccc;
+        margin-bottom: 0;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        break-inside: avoid;
+      }
+
+      .panel:has(table) {
+        break-inside: auto !important;
+      }
+
+      .panel:has(canvas, svg) {
+        break-before: page !important;
+        page-break-before: always !important;
+        break-inside: avoid !important;
+      }
+
+      .print-hide-table {
+        display: none !important;
+      }
+
+      /* Keep each 3-series chunk intact on a page unless it exceeds 1 full page */
+      .print-table-chunk {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin-bottom: 20px !important;
+        font-size: 9.5pt;
+        border: 1.5px solid #888 !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      .print-table-chunk th,
+      .print-table-chunk td {
+        border: 1px solid #ccc !important;
+        padding: 5px 8px !important;
+        text-align: center !important;
+      }
+
+      /* Crisp vertical divider at the start of EVERY series */
+      .print-table-chunk .series-start {
+        border-left: 2px solid #777 !important;
+      }
+
+      .print-table-chunk thead {
+        display: table-header-group;
+        background: #f3f4f6 !important;
+        font-weight: 600;
+      }
+
+      .print-fit-summary {
+        font-size: 8.5pt;
+        font-weight: normal;
+        background: #fafafa !important;
+        white-space: normal !important;
+        word-break: break-word;
+        line-height: 1.3;
+      }
+
+      .print-table-chunk tr {
+        break-inside: avoid;
+      }
+    }
+  </style>
+<!-- PORTFOLIO-NAV-STYLE:START -->
+<style>
+  .pfnav { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 16px;
+    background: #0f172a; color: #e2e8f0; font: 500 0.82rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+  .pfnav * { box-sizing: border-box; }
+  .pfnav-brand { color: #fff; font-weight: 700; text-decoration: none; margin-right: 10px; white-space: nowrap; letter-spacing: 0.01em; }
+  .pfnav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .pfnav-links::-webkit-scrollbar { display: none; }
+  .pfnav a.pfnav-link { color: #cbd5e1; text-decoration: none; padding: 7px 11px; border-radius: 6px; white-space: nowrap; }
+  .pfnav a.pfnav-link:hover { background: #1e293b; color: #fff; }
+  .pfnav a.pfnav-link[aria-current="page"] { background: #2563eb; color: #fff; }
+  .pfnav a:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+  .pfnav-sep { width: 1px; height: 18px; background: #334155; margin: 0 6px; flex: none; }
+  html { scroll-padding-top: 56px; }
+  body { margin-top: 56px !important; }
+  @media (max-width: 640px) { .pfnav-brand span { display: none; } .pfnav { padding: 0 8px; } }
+  @media print { .pfnav { display: none !important; } body { margin-top: 0 !important; } }
+</style>
+<!-- PORTFOLIO-NAV-STYLE:END -->
+</head>
+<body>
+<!-- PORTFOLIO-NAV:START -->
+<nav class="pfnav" aria-label="Portfolio navigation"><a class="pfnav-brand" href="index.html" title="Back to the portfolio home page">J. Honeycutt<span> · Engineering Calculators</span></a><div class="pfnav-links"><a class="pfnav-link" href="index.html">Home</a><span class="pfnav-sep" aria-hidden="true"></span><a class="pfnav-link" href="Evaporative_Cooling.html">Evaporative Cooling</a><a class="pfnav-link" href="Dehumidification.html">Dehumidifier</a><a class="pfnav-link" href="Duct_Network_Solver.html">Duct Network</a><a class="pfnav-link" href="Shell%26Tube_HeatX.html">Shell &amp; Tube HX</a><a class="pfnav-link" href="Engineering_Curve_Fitter.html" aria-current="page">Curve Fitter</a></div></nav>
+<!-- PORTFOLIO-NAV:END -->
+  <div class="controls">
+    <label>Series: <input type="number" id="numSeries" value="2" min="1"></label>
+    <label>Data Points: <input type="number" id="numPoints" value="6" min="2"></label>
+    <button onclick="updateGrid()">Update Grid</button>
+    <button class="reset" onclick="resetGrid()">Reset Grid</button>
+    <button class="excel" onclick="exportCSV()">Export CSV</button>
+    <button class="excel" onclick="exportProject()">Save Project (.json)</button>
+    <button class="reset" onclick="document.getElementById('projectFile').click()">Load Project</button>
+    <input type="file" id="projectFile" accept=".json,application/json" hidden onchange="importProjectFile(event)">
+    <button class="pdf" onclick="window.print()">Export PDF</button>
+    <div class="divider"></div>
+    <label>Chart Title: <input type="text" class="symbol-text-input" id="chartTitle" placeholder="Optional Title" oninput="drawChart()"><button type="button" class="symbol-picker-trigger" data-target="chartTitle" aria-label="Insert symbol in Chart Title" aria-expanded="false">Ω</button></label>
+    <label>X Title: <input type="text" class="symbol-text-input" id="xTitle" value="X Axis" oninput="drawChart()"><button type="button" class="symbol-picker-trigger" data-target="xTitle" aria-label="Insert symbol in X Title" aria-expanded="false">Ω</button></label>
+    <label>Y Title: <input type="text" class="symbol-text-input" id="yTitle" value="Y Axis" oninput="drawChart()"><button type="button" class="symbol-picker-trigger" data-target="yTitle" aria-label="Insert symbol in Y Title" aria-expanded="false">Ω</button></label>
+  </div>
+
+  <div class="controls">
+    <label><input type="checkbox" id="showGrid" checked onchange="drawChart()"> Gridlines</label>
+    <label><input type="checkbox" id="shareXData" onchange="toggleSharedX(this.checked)"> Share X across series (uses Series 1 X values)</label>
+    <div class="divider"></div>
+    <label>X Step: <input type="number" step="any" id="xStep" placeholder="Auto" oninput="drawChart()"></label>
+    <label>Y Step: <input type="number" step="any" id="yStep" placeholder="Auto" oninput="drawChart()"></label>
+    <div class="divider"></div>
+    <label>X Min: <input type="number" step="any" id="xMin" placeholder="Auto" oninput="drawChart()"></label>
+    <label>X Max: <input type="number" step="any" id="xMax" placeholder="Auto" oninput="drawChart()"></label>
+    <label>Y Min: <input type="number" step="any" id="yMin" placeholder="Auto" oninput="drawChart()"></label>
+    <label>Y Max: <input type="number" step="any" id="yMax" placeholder="Auto" oninput="drawChart()"></label>
+  </div>
+
+  <div class="workspace">
+    <div class="panel" id="tableContainer"></div>
+    <div class="panel">
+      <div class="chart-wrapper" id="chartWrapper">
+        <canvas id="fitChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="symbolPopover" class="symbol-popover" role="dialog" aria-label="Insert symbol" hidden>
+    <div id="symbolGrid" class="symbol-grid"></div>
+  </div>
+
+  <script>
+    const BASE_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4f46e5'];
+    let savedData = {};
+    let seriesResults = [];
+    let shareXData = false;
+    const SYMBOL_SHORTCODES = {
+      alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ',
+      lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ',
+      tau: 'τ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'Ω',
+      Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Pi: 'Π', Sigma: 'Σ',
+      Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+      degree: '°', pm: '±', times: '×', cdot: '·', sqrt: '√', infty: '∞',
+      approx: '≈', neq: '≠', leq: '≤', geq: '≥', sum: '∑', integral: '∫',
+      partial: '∂', nabla: '∇'
+    };
+    let activeSymbolInput = null;
+    let activeSymbolTrigger = null;
+    let activeSymbolSelection = null;
+
+    function initializeSymbolPicker() {
+      const grid = document.getElementById('symbolGrid');
+      Object.entries(SYMBOL_SHORTCODES).forEach(([shortcode, symbol]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'symbol-button';
+        button.textContent = symbol;
+        button.title = `\\${shortcode}`;
+        button.setAttribute('aria-label', `Insert \\${shortcode} (${symbol})`);
+        button.dataset.symbol = symbol;
+        grid.appendChild(button);
+      });
+    }
+
+    function positionSymbolPopover() {
+      if (!activeSymbolTrigger) return;
+      const popover = document.getElementById('symbolPopover');
+      const triggerRect = activeSymbolTrigger.getBoundingClientRect();
+      const popoverRect = popover.getBoundingClientRect();
+      const left = Math.max(8, Math.min(triggerRect.left, window.innerWidth - popoverRect.width - 8));
+      let top = triggerRect.bottom + 5;
+      if (top + popoverRect.height > window.innerHeight - 8) {
+        top = Math.max(8, triggerRect.top - popoverRect.height - 5);
+      }
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    function closeSymbolPopover() {
+      document.getElementById('symbolPopover').hidden = true;
+      if (activeSymbolTrigger) activeSymbolTrigger.setAttribute('aria-expanded', 'false');
+      activeSymbolInput = null;
+      activeSymbolTrigger = null;
+      activeSymbolSelection = null;
+    }
+
+    function openSymbolPopover(trigger) {
+      if (activeSymbolTrigger === trigger) {
+        closeSymbolPopover();
+        return;
+      }
+      if (activeSymbolTrigger) activeSymbolTrigger.setAttribute('aria-expanded', 'false');
+      const input = document.getElementById(trigger.dataset.target);
+      if (!input) return;
+      activeSymbolInput = input;
+      activeSymbolTrigger = trigger;
+      const inputHasFocus = document.activeElement === input;
+      activeSymbolSelection = {
+        start: inputHasFocus && input.selectionStart !== null ? input.selectionStart : input.value.length,
+        end: inputHasFocus && input.selectionEnd !== null ? input.selectionEnd : input.value.length
+      };
+      trigger.setAttribute('aria-expanded', 'true');
+      const popover = document.getElementById('symbolPopover');
+      popover.hidden = false;
+      positionSymbolPopover();
+    }
+
+    function insertSymbol(symbol) {
+      if (!activeSymbolInput || !activeSymbolInput.isConnected) {
+        closeSymbolPopover();
+        return;
+      }
+      const input = activeSymbolInput;
+      const start = activeSymbolSelection ? activeSymbolSelection.start : input.value.length;
+      const end = activeSymbolSelection ? activeSymbolSelection.end : start;
+      input.setRangeText(symbol, start, end, 'end');
+      input.focus();
+      const caret = start + symbol.length;
+      input.setSelectionRange(caret, caret);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      closeSymbolPopover();
+    }
+
+    function handleSymbolPickerMouseDown(event) {
+      const trigger = event.target.closest('.symbol-picker-trigger');
+      if (trigger) event.preventDefault();
+    }
+
+    function handleSymbolPickerClick(event) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const symbolButton = target.closest('.symbol-button');
+      if (symbolButton) {
+        insertSymbol(symbolButton.dataset.symbol);
+        return;
+      }
+      const trigger = target.closest('.symbol-picker-trigger');
+      if (trigger) {
+        openSymbolPopover(trigger);
+        return;
+      }
+      if (!document.getElementById('symbolPopover').contains(target)) closeSymbolPopover();
+    }
+
+    function handleSymbolShortcodeInput(event) {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || !input.classList.contains('symbol-text-input')) return;
+      const cursor = input.selectionStart;
+      if (cursor === null) return;
+      const beforeCursor = input.value.slice(0, cursor);
+      const replaced = beforeCursor.replace(/\\([A-Za-z]+)/g, (shortcode, name) => SYMBOL_SHORTCODES[name] || shortcode);
+      if (replaced === beforeCursor) return;
+      const afterCursor = input.value.slice(cursor);
+      input.value = replaced + afterCursor;
+      const nextCursor = replaced.length;
+      input.setSelectionRange(nextCursor, nextCursor);
+    }
+
+    document.addEventListener('mousedown', handleSymbolPickerMouseDown);
+    document.addEventListener('click', handleSymbolPickerClick);
+    document.addEventListener('input', handleSymbolShortcodeInput, true);
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || document.getElementById('symbolPopover').hidden) return;
+      const input = activeSymbolInput;
+      closeSymbolPopover();
+      if (input && input.isConnected) input.focus();
+    });
+    window.addEventListener('resize', positionSymbolPopover);
+    window.addEventListener('scroll', positionSymbolPopover, true);
+
+    // Grid selection state
+    let isDragging = false;
+    let selStart = null; // { r, c }
+    let selEnd = null;   // { r, c }
+
+    function hslToHex(h, s, l) {
+      l /= 100;
+      const a = s * Math.min(l, 1 - l) / 100;
+      const f = n => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    function getDefaultSeriesColor(index) {
+      if (index < BASE_COLORS.length) return BASE_COLORS[index];
+      const hue = (index * 137.508) % 360;
+      return hslToHex(hue, 72, 44);
+    }
+
+    function getSeriesColor(index) {
+      const picker = document.getElementById(`color_${index}`);
+      if (picker && picker.value) return picker.value;
+      if (savedData[`color_${index}`]) return savedData[`color_${index}`];
+      return getDefaultSeriesColor(index);
+    }
+
+    function onColorChange(s, newColor) {
+      savedData[`color_${s}`] = newColor;
+      const th = document.getElementById(`th_series_${s}`);
+      if (th) th.style.borderTop = `4px solid ${newColor}`;
+      recalculate();
+    }
+
+    function snapshotData() {
+      document.querySelectorAll('#tableContainer input, #tableContainer select').forEach(el => {
+        savedData[el.id] = el.value;
+      });
+    }
+
+    function resetGrid() {
+      savedData = {};
+      clearSelection();
+      buildTable();
+    }
+
+    function updateGrid() {
+      snapshotData();
+      clearSelection();
+      buildTable();
+    }
+
+    function syncSharedXData() {
+      const sCount = Math.max(1, parseInt(document.getElementById('numSeries').value, 10) || 1);
+      const pCount = Math.max(2, Math.min(100, parseInt(document.getElementById('numPoints').value, 10) || 5));
+      for (let p = 0; p < pCount; p++) {
+        const sharedX = savedData[`x_0_${p}`] ?? '';
+        for (let s = 1; s < sCount; s++) {
+          savedData[`x_${s}_${p}`] = sharedX;
+        }
+      }
+    }
+
+    function toggleSharedX(enabled) {
+      snapshotData();
+      shareXData = enabled;
+      if (shareXData) syncSharedXData();
+      clearSelection();
+      buildTable();
+    }
+
+    function onSharedXInput(pointIndex, value) {
+      savedData[`x_0_${pointIndex}`] = value;
+      syncSharedXData();
+      recalculate();
+    }
+
+    function onModelChange(s) {
+      const sel = document.getElementById(`type_${s}`);
+      const degInput = document.getElementById(`deg_${s}`);
+      if (sel && degInput) {
+        degInput.style.display = sel.value === 'poly' ? 'inline-block' : 'none';
+      }
+      recalculate();
+    }
+
+    function escapeHtmlAttribute(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+    function toggleSeriesVisibility(s) {
+      const isVisible = savedData[`visible_${s}`] !== false;
+      savedData[`visible_${s}`] = !isVisible;
+      const btn = document.getElementById(`vis_${s}`);
+      const th = document.getElementById(`th_series_${s}`);
+      if (btn) {
+        btn.textContent = !isVisible ? '👁' : '🚫';
+        btn.title = !isVisible ? 'Hide series on chart' : 'Show series on chart';
+        btn.classList.toggle('is-hidden', isVisible);
+      }
+      if (th) {
+        th.classList.toggle('series-dimmed', isVisible);
+      }
+      recalculate();
+    }
+    function buildTable() {
+      const sCount = Math.max(1, parseInt(document.getElementById('numSeries').value, 10) || 1);
+      const pCount = Math.max(2, Math.min(100, parseInt(document.getElementById('numPoints').value, 10) || 5));
+      if (shareXData) syncSharedXData();
+      let html = '<table><thead><tr><th>Row</th>';
+      if (shareXData) html += '<th>X (Shared)</th>';
+      for (let s = 0; s < sCount; s++) {
+        const prevName = savedData[`name_${s}`] ?? `Series ${s + 1}`;
+        const prevType = savedData[`type_${s}`] || 'auto';
+        const prevDeg = savedData[`deg_${s}`] || '2';
+        const color = savedData[`color_${s}`] || getDefaultSeriesColor(s);
+        const isVisible = savedData[`visible_${s}`] !== false;
+        html += `<th id="th_series_${s}" class="${isVisible ? '' : 'series-dimmed'}" colspan="${shareXData ? 1 : 2}" style="border-top: 4px solid ${color}">
+          <div class="series-header">
+            <div class="series-title-row">
+              <button type="button" class="visibility-toggle-btn ${isVisible ? '' : 'is-hidden'}" id="vis_${s}" title="${isVisible ? 'Hide series on chart' : 'Show series on chart'}" onclick="toggleSeriesVisibility(${s})">${isVisible ? '👁' : '🚫'}</button>
+              <input type="color" class="series-color-input" id="color_${s}" value="${color}" title="Series Color" oninput="onColorChange(${s}, this.value)">
+              <input type="text" class="series-name-input symbol-text-input" id="name_${s}" value="${escapeHtmlAttribute(prevName)}" oninput="recalculate()">
+              <button type="button" class="symbol-picker-trigger" data-target="name_${s}" aria-label="Insert symbol in Series ${s + 1} Name" aria-expanded="false">Ω</button>
+              <select id="type_${s}" onchange="onModelChange(${s})">
+                <option value="none" ${prevType === 'none' ? 'selected' : ''}>None</option>
+                <option value="auto" ${prevType === 'auto' ? 'selected' : ''}>Auto (Best R²)</option>
+                <option value="linear" ${prevType === 'linear' ? 'selected' : ''}>Linear (mx + b)</option>
+                <option value="poly" ${prevType === 'poly' ? 'selected' : ''}>Polynomial</option>
+                <option value="sqrt" ${prevType === 'sqrt' ? 'selected' : ''}>Square Root (a√x + b)</option>
+                <option value="inv" ${prevType === 'inv' ? 'selected' : ''}>Inverse (a/x + b)</option>
+                <option value="inv2" ${prevType === 'inv2' ? 'selected' : ''}>Inverse Sq (a/x² + b)</option>
+                <option value="saturation" ${prevType === 'saturation' ? 'selected' : ''}>Saturation (ax/(b+x))</option>
+                <option value="exponential" ${prevType === 'exponential' ? 'selected' : ''}>Exponential (ae^(bx))</option>
+                <option value="logarithmic" ${prevType === 'logarithmic' ? 'selected' : ''}>Logarithmic (m·lnx + b)</option>
+                <option value="power" ${prevType === 'power' ? 'selected' : ''}>Power (ax^b)</option>
+                <option value="power_offset" ${prevType === 'power_offset' ? 'selected' : ''}>Power + Offset (ax^b + c)</option>
+              </select>
+              <input type="number" class="deg-input" id="deg_${s}" min="2" max="8" value="${prevDeg}" title="Polynomial Degree" style="display:${prevType === 'poly' ? 'inline-block' : 'none'};" oninput="recalculate()">
+            </div>
+            <div class="eq-box" id="eq_${s}"><span class="eq-text">Enter at least 2 points...</span></div>
+          </div>
+        </th>`;
+      }
+      html += '</tr><tr><th>Pt</th>';
+      if (shareXData) html += '<th>X</th>';
+      for (let s = 0; s < sCount; s++) html += shareXData ? '<th>Y</th>' : '<th>X</th><th>Y</th>';
+      html += '</tr></thead><tbody>';
+
+      html += '<tr class="forecast-row"><td title="Backwards Forecast">Backcast</td>';
+      if (shareXData) {
+        const bVal = savedData.bcast_x_0 ?? '';
+        html += `<td class="data-cell" data-r="0" data-c="0">
+          <input class="grid-input" type="number" step="any" id="bcast_x_0" data-r="0" data-c="0" value="${bVal}" aria-label="Shared backcast X" oninput="recalculate()">
+        </td>`;
+      }
+      for (let s = 0; s < sCount; s++) {
+        if (!shareXData) {
+          const bVal = savedData[`bcast_x_${s}`] ?? '';
+          const colIdx = s * 2;
+          html += `<td class="data-cell" data-r="0" data-c="${colIdx}">
+            <input class="grid-input" type="number" step="any" id="bcast_x_${s}" data-r="0" data-c="${colIdx}" value="${bVal}" aria-label="Series ${s + 1} backcast X" oninput="recalculate()">
+          </td>`;
+        }
+        html += `<td class="forecast-out" id="bcast_y_${s}">—</td>`;
+      }
+      html += '</tr>';
+
+      for (let p = 0; p < pCount; p++) {
+        const rIdx = p + 1;
+        html += `<tr><td>${p + 1}</td>`;
+        for (let s = 0; s < sCount; s++) {
+          const yVal = savedData[`y_${s}_${p}`] ?? '';
+          if (shareXData && s === 0) {
+            const xVal = savedData[`x_0_${p}`] ?? '';
+            html += `<td class="data-cell" data-r="${rIdx}" data-c="0">
+              <input class="grid-input" type="number" step="any" id="x_0_${p}" data-r="${rIdx}" data-c="0" value="${xVal}" aria-label="Shared X for point ${p + 1}" oninput="onSharedXInput(${p}, this.value)">
+            </td>`;
+          } else if (!shareXData) {
+            const xVal = savedData[`x_${s}_${p}`] ?? '';
+            const colX = s * 2;
+            html += `<td class="data-cell" data-r="${rIdx}" data-c="${colX}">
+              <input class="grid-input" type="number" step="any" id="x_${s}_${p}" data-r="${rIdx}" data-c="${colX}" value="${xVal}" aria-label="Series ${s + 1} point ${p + 1} X" oninput="recalculate()">
+            </td>`;
+          }
+          const colY = shareXData ? s + 1 : s * 2 + 1;
+          html += `<td class="data-cell" data-r="${rIdx}" data-c="${colY}">
+            <input class="grid-input" type="number" step="any" id="y_${s}_${p}" data-r="${rIdx}" data-c="${colY}" value="${yVal}" aria-label="Series ${s + 1} point ${p + 1} Y" oninput="recalculate()">
+          </td>`;
+        }
+        html += '</tr>';
+      }
+
+      const fRowIdx = pCount + 1;
+      html += '<tr class="forecast-row"><td title="Forwards Forecast">Forecast</td>';
+      if (shareXData) {
+        const fVal = savedData.fcast_x_0 ?? '';
+        html += `<td class="data-cell" data-r="${fRowIdx}" data-c="0">
+          <input class="grid-input" type="number" step="any" id="fcast_x_0" data-r="${fRowIdx}" data-c="0" value="${fVal}" aria-label="Shared forecast X" oninput="recalculate()">
+        </td>`;
+      }
+      for (let s = 0; s < sCount; s++) {
+        if (!shareXData) {
+          const fVal = savedData[`fcast_x_${s}`] ?? '';
+          const colIdx = s * 2;
+          html += `<td class="data-cell" data-r="${fRowIdx}" data-c="${colIdx}">
+            <input class="grid-input" type="number" step="any" id="fcast_x_${s}" data-r="${fRowIdx}" data-c="${colIdx}" value="${fVal}" aria-label="Series ${s + 1} forecast X" oninput="recalculate()">
+          </td>`;
+        }
+        html += `<td class="forecast-out" id="fcast_y_${s}">—</td>`;
+      }
+      html += '</tr></tbody></table>';
+      closeSymbolPopover();
+      document.getElementById('tableContainer').innerHTML = html;
+      attachGridInteractions();
+      recalculate();
+    }
+    function getInputAt(r, c) {
+      return document.querySelector(`input.grid-input[data-r="${r}"][data-c="${c}"]`);
+    }
+    function clearSelection() {
+      selStart = null;
+      selEnd = null;
+      document.querySelectorAll('td.data-cell.cell-selected').forEach(td => td.classList.remove('cell-selected'));
+    }
+    function renderSelection() {
+      document.querySelectorAll('td.data-cell.cell-selected').forEach(td => td.classList.remove('cell-selected'));
+      if (!selStart || !selEnd) return;
+      const rMin = Math.min(selStart.r, selEnd.r);
+      const rMax = Math.max(selStart.r, selEnd.r);
+      const cMin = Math.min(selStart.c, selEnd.c);
+      const cMax = Math.max(selStart.c, selEnd.c);
+      document.querySelectorAll('td.data-cell').forEach(td => {
+        const r = parseInt(td.dataset.r, 10);
+        const c = parseInt(td.dataset.c, 10);
+        if (r >= rMin && r <= rMax && c >= cMin && c <= cMax) {
+          td.classList.add('cell-selected');
+        }
+      });
+    }
+    function attachGridInteractions() {
+      const cells = document.querySelectorAll('td.data-cell');
+      cells.forEach(td => {
+      td.addEventListener('mousedown', e => {
+        const r = parseInt(td.dataset.r, 10);
+        const c = parseInt(td.dataset.c, 10);
+        isDragging = true;
+        selStart = { r, c };
+        selEnd = { r, c };
+        renderSelection();
+        const inp = td.querySelector('input.grid-input');
+        if (inp && document.activeElement !== inp) {
+          inp.focus();
+        }
+        });
+    td.addEventListener('mouseenter', () => {
+    if (!isDragging || !selStart) return;
+    const r = parseInt(td.dataset.r, 10);
+    const c = parseInt(td.dataset.c, 10);
+    selEnd = { r, c };
+    renderSelection();
+    // Prevent browser text highlight across inputs while dragging
+    if (window.getSelection) {
+    window.getSelection().removeAllRanges();
+    }
+    });
+    });
+    const inputs = document.querySelectorAll('input.grid-input');
+    inputs.forEach(inp => {
+    inp.addEventListener('keydown', handleGridKeyDown);
+    inp.addEventListener('paste', handleGridPaste);
+    });
+    }
+    window.addEventListener('mouseup', () => {
+    isDragging = false;
+    });
+    document.addEventListener('copy', e => {
+    if (!selStart || !selEnd || !e.clipboardData || !document.activeElement.matches('input.grid-input')) return;
+    if (selStart.r === selEnd.r && selStart.c === selEnd.c) return;
+    const rMin = Math.min(selStart.r, selEnd.r);
+    const rMax = Math.max(selStart.r, selEnd.r);
+    const cMin = Math.min(selStart.c, selEnd.c);
+    const cMax = Math.max(selStart.c, selEnd.c);
+    const rows = [];
+    for (let r = rMin; r <= rMax; r++) {
+    const cells = [];
+    for (let c = cMin; c <= cMax; c++) {
+    const input = getInputAt(r, c);
+    cells.push(input ? input.value : '');
+    }
+    rows.push(cells.join('\t'));
+    }
+    e.clipboardData.setData('text/plain', rows.join('\n'));
+    e.preventDefault();
+    });
+    // Global Delete/Backspace for multi-cell highlighted range
+    document.addEventListener('keydown', e => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selStart && selEnd) {
+    const isMulti = selStart.r !== selEnd.r || selStart.c !== selEnd.c;
+    if (isMulti) {
+    e.preventDefault();
+    const rMin = Math.min(selStart.r, selEnd.r);
+    const rMax = Math.max(selStart.r, selEnd.r);
+    const cMin = Math.min(selStart.c, selEnd.c);
+    const cMax = Math.max(selStart.c, selEnd.c);
+    for (let r = rMin; r <= rMax; r++) {
+    for (let c = cMin; c <= cMax; c++) {
+    const target = getInputAt(r, c);
+    if (target) target.value = '';
+    }
+    }
+    recalculate();
+    }
+    }
+    });
+    function handleGridKeyDown(e) {
+    const inp = e.target;
+    const r = parseInt(inp.dataset.r, 10);
+    const c = parseInt(inp.dataset.c, 10);
+    const pCount = Math.max(2, parseInt(document.getElementById('numPoints').value) || 5);
+    const sCount = Math.max(1, parseInt(document.getElementById('numSeries').value, 10) || 1);
+    const maxR = pCount + 1;
+    const maxC = shareXData ? sCount : sCount * 2 - 1;
+    let nextR = r;
+    let nextC = c;
+    let move = false;
+    if (e.key === 'ArrowUp') {
+    nextR = r - 1;
+    move = true;
+    } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+    nextR = r + 1;
+    move = true;
+    } else if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey) {
+    nextC = c - 1;
+    move = true;
+    } else if (e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey) {
+    nextC = c + 1;
+    move = true;
+    }
+    if (!move) return;
+    e.preventDefault();
+    // Step over locked forecast output cells on rows 0 and maxR
+    while (nextR >= 0 && nextR <= maxR && nextC >= 0 && nextC <= maxC) {
+    const target = getInputAt(nextR, nextC);
+    if (target) {
+    target.focus();
+    target.select();
+    selStart = { r: nextR, c: nextC };
+    selEnd = { r: nextR, c: nextC };
+    renderSelection();
+    break;
+    }
+    if (e.key === 'ArrowLeft') nextC--;
+    else if (e.key === 'ArrowRight') nextC++;
+    else break;
+    }
+    }
+    function handleGridPaste(e) {
+    const clipboardText = (e.clipboardData || window.clipboardData).getData('text');
+    if (!clipboardText) return;
+    // Normalize line endings and strip trailing empty newline
+    const rawRows = clipboardText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    if (rawRows.length > 1 && rawRows[rawRows.length - 1] === '') {
+    rawRows.pop();
+    }
+    const matrix = rawRows.map(line => line.split('\t'));
+    const isMultiCell = matrix.length > 1 || (matrix[0] && matrix[0].length > 1);
+    if (!isMultiCell) return; // Let native paste handle single number
+    e.preventDefault();
+    const startR = parseInt(e.target.dataset.r, 10);
+    const startC = parseInt(e.target.dataset.c, 10);
+    // Auto-expand rows or series if pasted block exceeds current grid bounds
+    const neededPoints = startR + matrix.length - 1;
+    const pastedWidth = Math.max(...matrix.map(r => r.length));
+    const neededSeries = shareXData
+    ? Math.max(1, startC + pastedWidth - 1)
+    : Math.ceil((startC + pastedWidth) / 2);
+    const numPointsEl = document.getElementById('numPoints');
+    const numSeriesEl = document.getElementById('numSeries');
+    const curPoints = parseInt(numPointsEl.value, 10) || 6;
+    const curSeries = parseInt(numSeriesEl.value, 10) || 2;
+    if (neededPoints > curPoints || neededSeries > curSeries) {
+    snapshotData();
+    if (neededPoints > curPoints) numPointsEl.value = neededPoints;
+    if (neededSeries > curSeries) numSeriesEl.value = neededSeries;
+    buildTable();
+    }
+    let lastR = startR;
+    let lastC = startC;
+    matrix.forEach((rowCells, rOffset) => {
+    rowCells.forEach((rawVal, cOffset) => {
+    const targetR = startR + rOffset;
+    const targetC = startC + cOffset;
+    const targetInput = getInputAt(targetR, targetC);
+    if (targetInput) {
+    const cleaned = rawVal.trim().replace(/[$,\s]/g, '');
+    if (cleaned !== '' && !isNaN(Number(cleaned))) {
+    targetInput.value = cleaned;
+    } else if (rawVal.trim() === '') {
+    targetInput.value = '';
+    }
+    lastR = Math.max(lastR, targetR);
+    lastC = Math.max(lastC, targetC);
+    }
+    });
+    });
+    selStart = { r: startR, c: startC };
+    selEnd = { r: lastR, c: lastC };
+    renderSelection();
+    recalculate();
+    }
+    function solveLinearSystem(A, B) {
+    const n = B.length;
+    const M = A.map((row, i) => [...row, B[i]]);
+    for (let i = 0; i < n; i++) {
+    let maxRow = i;
+    for (let k = i + 1; k < n; k++) {
+    if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
+    }
+    [M[i], M[maxRow]] = [M[maxRow], M[i]];
+    if (Math.abs(M[i][i]) < 1e-14) return null;
+    for (let k = i + 1; k < n; k++) {
+    const factor = M[k][i] / M[i][i];
+    for (let j = i; j <= n; j++) {
+    M[k][j] -= factor * M[i][j];
+    }
+    }
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+    let sum = M[i][n];
+    for (let j = i + 1; j < n; j++) {
+    sum -= M[i][j] * x[j];
+    }
+    x[i] = sum / M[i][i];
+    }
+    return x;
+    }
+    function calcR2(pts, predictFn) {
+    const meanY = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+    let ssTot = 0;
+    let ssRes = 0;
+    for (const p of pts) {
+    const pred = predictFn(p.x);
+    if (!isFinite(pred)) return NaN;
+    ssTot += Math.pow(p.y - meanY, 2);
+    ssRes += Math.pow(p.y - pred, 2);
+    }
+    return ssTot === 0 ? 1 : 1 - (ssRes / ssTot);
+    }
+    function fmt(num) {
+    if (!isFinite(num)) return 'NaN';
+    if (Math.abs(num) !== 0 && (Math.abs(num) < 1e-3 || Math.abs(num) >= 1e5)) {
+    return num.toExponential(4);
+    }
+    return Number(num.toFixed(5)).toString();
+    }
+    function fmtExcelNum(num) {
+    if (!isFinite(num)) return '0';
+    return Number(num.toPrecision(10)).toString();
+    }
+    function signedTerm(val, suffix, isFirst) {
+    const absStr = fmt(Math.abs(val));
+    if (isFirst) {
+    return `${val < 0 ? '-' : ''}${absStr}${suffix}`;
+    }
+    return `${val < 0 ? ' - ' : ' + '}${absStr}${suffix}`;
+    }
+    function signedExcelTerm(val, suffix, isFirst) {
+    const absStr = fmtExcelNum(Math.abs(val));
+    if (isFirst) {
+    return `${val < 0 ? '-' : ''}${absStr}${suffix}`;
+    }
+    return `${val < 0 ? ' - ' : ' + '}${absStr}${suffix}`;
+    }
+    function fitLinearUV(uPts) {
+    const n = uPts.length;
+    if (n < 2) return null;
+    let sumU = 0, sumY = 0, sumUU = 0, sumUY = 0;
+    for (const p of uPts) {
+    sumU += p.u;
+    sumY += p.y;
+    sumUU += p.u * p.u;
+    sumUY += p.u * p.y;
+    }
+    const denom = n * sumUU - sumU * sumU;
+    if (Math.abs(denom) < 1e-14) return null;
+    const slope = (n * sumUY - sumU * sumY) / denom;
+    const intercept = (sumY - slope * sumU) / n;
+    return { slope, intercept };
+    }
+    function fitPolynomial(pts, deg) {
+    if (pts.length <= deg) return null;
+    const size = deg + 1;
+    const A = Array.from({ length: size }, () => new Array(size).fill(0));
+    const B = new Array(size).fill(0);
+    for (const p of pts) {
+    for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+    A[r][c] += Math.pow(p.x, r + c);
+    }
+    B[r] += p.y * Math.pow(p.x, r);
+    }
+    }
+    const coeffs = solveLinearSystem(A, B);
+    if (!coeffs) return null;
+    const predict = x => coeffs.reduce((sum, c, power) => sum + c * Math.pow(x, power), 0);
+    const terms = [];
+    const excelTerms = [];
+    for (let i = deg; i >= 0; i--) {
+    const c = coeffs[i];
+    if (Math.abs(c) < 1e-12 && deg > 1) continue;
+    const suffix = i === 0 ? '' : (i === 1 ? 'x' : `x^${i}`);
+    const excelSuffix = i === 0 ? '' : (i === 1 ? '*A2' : `*A2^${i}`);
+    terms.push(signedTerm(c, suffix, terms.length === 0));
+    excelTerms.push(signedExcelTerm(c, excelSuffix, excelTerms.length === 0));
+    }
+    return {
+    string: 'y = ' + (terms.join('') || '0'),
+    excelFormula: '=' + (excelTerms.join('') || '0'),
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: fmt(coeffs[0]),
+    params: size
+    };
+    }
+    function fitSaturation(pts) {
+    if (pts.length < 2) return null;
+    let a = Math.max(...pts.map(p => Math.abs(p.y))) || 1;
+    let b = pts.reduce((s, p) => s + Math.abs(p.x), 0) / pts.length || 1;
+    const validHW = pts.filter(p => Math.abs(p.x) > 1e-12 && Math.abs(p.y) > 1e-12);
+    if (validHW.length >= 2) {
+    const hw = fitLinearUV(validHW.map(p => ({ u: p.x, y: p.x / p.y })));
+    if (hw && Math.abs(hw.slope) > 1e-12) {
+    a = 1 / hw.slope;
+    b = hw.intercept * a;
+    }
+    }
+    for (let iter = 0; iter < 40; iter++) {
+    let j11 = 0, j12 = 0, j22 = 0, g1 = 0, g2 = 0;
+    let valid = true;
+    for (const p of pts) {
+    const denom = b + p.x;
+    if (Math.abs(denom) < 1e-12) { valid = false; break; }
+    const pred = (a * p.x) / denom;
+    const res = p.y - pred;
+    const da = p.x / denom;
+    const db = -(a * p.x) / (denom * denom);
+    j11 += da * da;
+    j12 += da * db;
+    j22 += db * db;
+    g1 += da * res;
+    g2 += db * res;
+    }
+    if (!valid) break;
+    const det = (j11 + 1e-9) * (j22 + 1e-9) - j12 * j12;
+    if (Math.abs(det) < 1e-18) break;
+    const deltaA = ((j22 + 1e-9) * g1 - j12 * g2) / det;
+    const deltaB = (-(j12) * g1 + (j11 + 1e-9) * g2) / det;
+    a += deltaA;
+    b += deltaB;
+    if (Math.abs(deltaA) + Math.abs(deltaB) < 1e-10) break;
+    }
+    if (!isFinite(a) || !isFinite(b)) return null;
+    const predict = x => (Math.abs(b + x) < 1e-12 ? NaN : (a * x) / (b + x));
+    const r2 = calcR2(pts, predict);
+    if (!isFinite(r2)) return null;
+    const denomStr = b >= 0 ? `(${fmt(b)} + x)` : `(x - ${fmt(Math.abs(b))})`;
+    const excelDenom = b >= 0 ? `(${fmtExcelNum(b)} + A2)` : `(A2 - ${fmtExcelNum(Math.abs(b))})`;
+    return {
+    string: `y = ${fmt(a)}x / ${denomStr}`,
+    excelFormula: `=(${fmtExcelNum(a)}*A2)/${excelDenom}`,
+    predict,
+    r2,
+    yIntercept: Math.abs(b) > 1e-12 ? '0' : 'Undefined',
+    params: 2
+    };
+    }
+    function fitPowerOffset(pts) {
+    if (pts.length < 3 || pts.some(p => p.x <= 0)) return null;
+    const meanY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    const ssTot = pts.reduce((s, p) => s + Math.pow(p.y - meanY, 2), 0);
+    function evalExponent(b) {
+    const uPts = pts.map(p => ({ u: Math.pow(p.x, b), y: p.y }));
+    const lin = fitLinearUV(uPts);
+    if (!lin) return { sse: Infinity, a: 0, c: 0 };
+    let sse = 0;
+    for (const p of uPts) {
+    const err = p.y - (lin.slope * p.u + lin.intercept);
+    sse += err * err;
+    }
+    return { sse, a: lin.slope, c: lin.intercept };
+    }
+    let bestB = 1;
+    let bestRes = evalExponent(1);
+    for (let b = -6; b <= 6; b += 0.1) {
+    if (Math.abs(b) < 0.05) continue;
+    const res = evalExponent(b);
+    if (res.sse < bestRes.sse) {
+    bestRes = res;
+    bestB = b;
+    }
+    }
+    let left = bestB - 0.15;
+    let right = bestB + 0.15;
+    const phi = (Math.sqrt(5) - 1) / 2;
+    let x1 = right - phi * (right - left);
+    let x2 = left + phi * (right - left);
+    let f1 = evalExponent(x1);
+    let f2 = evalExponent(x2);
+    for (let i = 0; i < 45; i++) {
+    if (f1.sse < f2.sse) {
+    right = x2;
+    x2 = x1;
+    f2 = f1;
+    x1 = right - phi * (right - left);
+    f1 = evalExponent(x1);
+    } else {
+    left = x1;
+    x1 = x2;
+    f1 = f2;
+    x2 = left + phi * (right - left);
+    f2 = evalExponent(x2);
+    }
+    }
+    const finalB = (left + right) / 2;
+    const finalFit = evalExponent(finalB);
+    if (!isFinite(finalFit.sse)) return null;
+    const a = finalFit.a;
+    const c = finalFit.c;
+    const predict = x => (x > 0 ? a * Math.pow(x, finalB) + c : (x === 0 && finalB > 0 ? c : NaN));
+    const r2 = ssTot === 0 ? 1 : 1 - (finalFit.sse / ssTot);
+    let yIntStr = '';
+    if (finalB > 0) yIntStr = fmt(c);
+    else if (finalB === 0) yIntStr = fmt(a + c);
+    else yIntStr = `Undefined (Asymptote y = ${fmt(c)})`;
+    return {
+    string: `y = ${fmt(a)}x^(${fmt(finalB)})${signedTerm(c, '', false)}`,
+    excelFormula: `=${fmtExcelNum(a)}*A2^(${fmtExcelNum(finalB)})${signedExcelTerm(c, '', false)}`,
+    predict,
+    r2,
+    yIntercept: yIntStr,
+    params: 3
+    };
+    }
+    function fitModel(type, pts, polyDeg = 2) {
+    if (type === 'linear') return fitPolynomial(pts, 1);
+    if (type === 'poly') return fitPolynomial(pts, Math.max(2, Math.min(8, polyDeg)));
+    if (type === 'sqrt') {
+    if (pts.some(p => p.x < 0)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: Math.sqrt(p.x), y: p.y })));
+    if (!lin) return null;
+    const predict = x => (x >= 0 ? lin.slope * Math.sqrt(x) + lin.intercept : NaN);
+    return {
+    string: `y = ${fmt(lin.slope)}√x${signedTerm(lin.intercept, '', false)}`,
+    excelFormula: `=${fmtExcelNum(lin.slope)}*SQRT(A2)${signedExcelTerm(lin.intercept, '', false)}`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: fmt(lin.intercept),
+    params: 2
+    };
+    }
+    if (type === 'inv') {
+    if (pts.some(p => Math.abs(p.x) < 1e-12)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: 1 / p.x, y: p.y })));
+    if (!lin) return null;
+    const predict = x => (Math.abs(x) < 1e-12 ? NaN : lin.slope / x + lin.intercept);
+    return {
+    string: `y = ${fmt(lin.slope)}/x${signedTerm(lin.intercept, '', false)}`,
+    excelFormula: `=${fmtExcelNum(lin.slope)}/A2${signedExcelTerm(lin.intercept, '', false)}`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: `Undefined (Asymptote y = ${fmt(lin.intercept)})`,
+    params: 2
+    };
+    }
+    if (type === 'inv2') {
+    if (pts.some(p => Math.abs(p.x) < 1e-12)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: 1 / (p.x * p.x), y: p.y })));
+    if (!lin) return null;
+    const predict = x => (Math.abs(x) < 1e-12 ? NaN : lin.slope / (x * x) + lin.intercept);
+    return {
+    string: `y = ${fmt(lin.slope)}/x²${signedTerm(lin.intercept, '', false)}`,
+    excelFormula: `=${fmtExcelNum(lin.slope)}/(A2^2)${signedExcelTerm(lin.intercept, '', false)}`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: `Undefined (Asymptote y = ${fmt(lin.intercept)})`,
+    params: 2
+    };
+    }
+    if (type === 'saturation') return fitSaturation(pts);
+    if (type === 'exponential') {
+    if (pts.some(p => p.y <= 0)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: p.x, y: Math.log(p.y) })));
+    if (!lin) return null;
+    const b = lin.slope;
+    const a = Math.exp(lin.intercept);
+    const predict = x => a * Math.exp(b * x);
+    return {
+    string: `y = ${fmt(a)}e^(${fmt(b)}x)`,
+    excelFormula: `=${fmtExcelNum(a)}*EXP(${fmtExcelNum(b)}*A2)`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: fmt(a),
+    params: 2
+    };
+    }
+    if (type === 'logarithmic') {
+    if (pts.some(p => p.x <= 0)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: Math.log(p.x), y: p.y })));
+    if (!lin) return null;
+    const predict = x => (x > 0 ? lin.slope * Math.log(x) + lin.intercept : NaN);
+    return {
+    string: `y = ${fmt(lin.slope)}ln(x)${signedTerm(lin.intercept, '', false)}`,
+    excelFormula: `=${fmtExcelNum(lin.slope)}*LN(A2)${signedExcelTerm(lin.intercept, '', false)}`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: 'Undefined (x > 0)',
+    params: 2
+    };
+    }
+    if (type === 'power') {
+    if (pts.some(p => p.x <= 0 || p.y <= 0)) return null;
+    const lin = fitLinearUV(pts.map(p => ({ u: Math.log(p.x), y: Math.log(p.y) })));
+    if (!lin) return null;
+    const b = lin.slope;
+    const a = Math.exp(lin.intercept);
+    const predict = x => (x > 0 ? a * Math.pow(x, b) : NaN);
+    let yIntStr = b > 0 ? '0' : (b === 0 ? fmt(a) : 'Undefined (Asymptote y = 0)');
+    return {
+    string: `y = ${fmt(a)}x^(${fmt(b)})`,
+    excelFormula: `=${fmtExcelNum(a)}*A2^(${fmtExcelNum(b)})`,
+    predict,
+    r2: calcR2(pts, predict),
+    yIntercept: yIntStr,
+    params: 2
+    };
+    }
+    if (type === 'power_offset') return fitPowerOffset(pts);
+    return null;
+    }
+    function copyExcelFormula(s, btnEl) {
+    const target = seriesResults.find(sr => sr.index === s + 1);
+    if (!target || !target.fit || !target.fit.excelFormula) return;
+    const formula = target.fit.excelFormula;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(formula).then(() => showCopiedBadge(btnEl));
+    } else {
+    const tmp = document.createElement('textarea');
+    tmp.value = formula;
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand('copy');
+    document.body.removeChild(tmp);
+    showCopiedBadge(btnEl);
+    }
+    }
+    function showCopiedBadge(btnEl) {
+    const orig = btnEl.textContent;
+    btnEl.textContent = 'Copied!';
+    btnEl.classList.add('copied');
+    setTimeout(() => {
+    btnEl.textContent = orig;
+    btnEl.classList.remove('copied');
+    }, 1400);
+    }
+    function recalculate() {
+      snapshotData();
+      const sCount = Math.max(1, parseInt(document.getElementById('numSeries').value, 10) || 1);
+      const pCount = Math.max(2, Math.min(100, parseInt(document.getElementById('numPoints').value, 10) || 5));
+      seriesResults = [];
+      for (let s = 0; s < sCount; s++) {
+        const pts = [];
+        for (let p = 0; p < pCount; p++) {
+          const xInput = document.getElementById(shareXData ? `x_0_${p}` : `x_${s}_${p}`);
+          const xVal = parseFloat(xInput?.value);
+          const yVal = parseFloat(document.getElementById(`y_${s}_${p}`)?.value);
+          if (!isNaN(xVal) && !isNaN(yVal)) {
+            pts.push({ x: xVal, y: yVal });
+          }
+        }
+        const seriesName = document.getElementById(`name_${s}`)?.value.trim() || `Series ${s + 1}`;
+        const eqBox = document.getElementById(`eq_${s}`);
+        const selectedType = document.getElementById(`type_${s}`).value;
+        const polyDeg = parseInt(document.getElementById(`deg_${s}`)?.value, 10) || 2;
+        const color = getSeriesColor(s);
+        let bestFit = null;
+        if (selectedType === 'none') {
+          eqBox.textContent = 'No fit line';
+        } else if (pts.length >= 2) {
+          if (selectedType === 'auto') {
+            const candidates = [
+              { type: 'linear', deg: 1 },
+              { type: 'sqrt', deg: 1 },
+              { type: 'inv', deg: 1 },
+              { type: 'inv2', deg: 1 },
+              { type: 'saturation', deg: 1 },
+              { type: 'exponential', deg: 1 },
+              { type: 'logarithmic', deg: 1 },
+              { type: 'power', deg: 1 },
+              { type: 'poly', deg: 2 },
+              { type: 'power_offset', deg: 1 },
+              { type: 'poly', deg: 3 }
+            ];
+            let bestScore = -Infinity;
+            candidates.forEach(c => {
+              const res = fitModel(c.type, pts, c.deg);
+              if (res && isFinite(res.r2) && pts.length >= res.params) {
+                if (pts.length === res.params && pts.length > 2) return;
+                const score = res.r2 - 0.0005 * (res.params - 2);
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestFit = res;
+                }
+              }
+            });
+          } else {
+            bestFit = fitModel(selectedType, pts, polyDeg);
+          }
+        }
+        const bcastX = parseFloat(document.getElementById(shareXData ? 'bcast_x_0' : `bcast_x_${s}`)?.value);
+        const fcastX = parseFloat(document.getElementById(shareXData ? 'fcast_x_0' : `fcast_x_${s}`)?.value);
+        const bcastOut = document.getElementById(`bcast_y_${s}`);
+        const fcastOut = document.getElementById(`fcast_y_${s}`);
+        let bcastPt = null;
+        let fcastPt = null;
+        if (selectedType === 'none') {
+          bcastOut.textContent = '—';
+          fcastOut.textContent = '—';
+        } else if (bestFit && isFinite(bestFit.r2)) {
+          eqBox.innerHTML = `<div class="eq-text"><strong>${bestFit.string}</strong><br>R² = ${bestFit.r2.toFixed(5)} &nbsp;|&nbsp; y(0) = ${bestFit.yIntercept}</div><button type="button" class="copy-formula-btn" title="Copy Excel formula referencing cell A2 (${bestFit.excelFormula})" onclick="copyExcelFormula(${s}, this)">Copy Excel</button>`;
+          if (!isNaN(bcastX)) {
+            const by = bestFit.predict(bcastX);
+            bcastOut.textContent = isFinite(by) ? fmt(by) : 'Invalid';
+            if (isFinite(by)) bcastPt = { x: bcastX, y: by };
+          } else {
+            bcastOut.textContent = '—';
+          }
+          if (!isNaN(fcastX)) {
+            const fy = bestFit.predict(fcastX);
+            fcastOut.textContent = isFinite(fy) ? fmt(fy) : 'Invalid';
+            if (isFinite(fy)) fcastPt = { x: fcastX, y: fy };
+          } else {
+            fcastOut.textContent = '—';
+          }
+        } else {
+          bcastOut.textContent = '—';
+          fcastOut.textContent = '—';
+          if (pts.length >= 2) {
+            eqBox.innerHTML = '<span class="eq-text" style="color:#dc2626">Invalid domain or too few points for this curve type.</span>';
+          } else {
+            eqBox.innerHTML = '<span class="eq-text">Enter at least 2 points...</span>';
+          }
+        }
+        if (pts.length > 0) {
+          seriesResults.push({
+            index: s + 1,
+            name: seriesName,
+            pts,
+            fit: bestFit,
+            bcastPt,
+            fcastPt,
+            color,
+            visible: savedData[`visible_${s}`] !== false
+          });
+        }
+      }
+      drawChart();
+    }
+    function drawChart() {
+      const canvas = document.getElementById('fitChart');
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const W = rect.width;
+      const H = rect.height;
+      const chartTitle = document.getElementById('chartTitle').value.trim();
+      const xTitle = document.getElementById('xTitle').value.trim();
+      const yTitle = document.getElementById('yTitle').value.trim();
+      const showGrid = document.getElementById('showGrid').checked;
+      const userXStep = parseFloat(document.getElementById('xStep').value);
+      const userYStep = parseFloat(document.getElementById('yStep').value);
+      const titleOffset = chartTitle ? 26 : 0;
+      const visibleSeries = seriesResults.filter(sr => sr.visible !== false);
+      const hasLegend = visibleSeries.length > 0;
+      const legendAreaWidth = hasLegend ? 135 : 0;
+      const pad = {
+        top: 18 + titleOffset,
+        right: hasLegend ? (legendAreaWidth + 16) : 28,
+        bottom: xTitle ? 56 : 40,
+        left: yTitle ? 74 : 58
+      };
+      ctx.clearRect(0, 0, W, H);
+      if (chartTitle) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 16px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(chartTitle, W / 2, 24);
+      }
+      let allX = [];
+      let allY = [];
+      visibleSeries.forEach(sr => {
+        const seriesXs = sr.pts.map(p => p.x);
+        sr.pts.forEach(p => {
+          allX.push(p.x);
+          allY.push(p.y);
+        });
+        if (sr.bcastPt) {
+          allX.push(sr.bcastPt.x);
+          allY.push(sr.bcastPt.y);
+          seriesXs.push(sr.bcastPt.x);
+        }
+        if (sr.fcastPt) {
+          allX.push(sr.fcastPt.x);
+          allY.push(sr.fcastPt.y);
+          seriesXs.push(sr.fcastPt.x);
+        }
+        if (sr.fit && sr.pts.length >= 2) {
+          const minX = Math.min(...seriesXs);
+          const maxX = Math.max(...seriesXs);
+          for (let i = 0; i <= 60; i++) {
+            const x = minX + (maxX - minX) * (i / 60);
+            const y = sr.fit.predict(x);
+            if (isFinite(y)) allY.push(y);
+          }
+        }
+      });
+      const userXMin = parseFloat(document.getElementById('xMin').value);
+      const userXMax = parseFloat(document.getElementById('xMax').value);
+      const userYMin = parseFloat(document.getElementById('yMin').value);
+      const userYMax = parseFloat(document.getElementById('yMax').value);
+      if (allX.length === 0 && (isNaN(userXMin) || isNaN(userXMax))) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '14px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Enter X and Y values in the table to plot points and trendlines', W / 2, H / 2);
+        return;
+      }
+      let minX = allX.length ? Math.min(...allX) : 0;
+      let maxX = allX.length ? Math.max(...allX) : 10;
+      let minY = allY.length ? Math.min(...allY) : 0;
+      let maxY = allY.length ? Math.max(...allY) : 10;
+      if (minX === maxX) { minX -= 1; maxX += 1; }
+      if (minY === maxY) { minY -= 1; maxY += 1; }
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      minX = !isNaN(userXMin) ? userXMin : minX - spanX * 0.06;
+      maxX = !isNaN(userXMax) ? userXMax : maxX + spanX * 0.06;
+      minY = !isNaN(userYMin) ? userYMin : minY - spanY * 0.08;
+      maxY = !isNaN(userYMax) ? userYMax : maxY + spanY * 0.08;
+      if (minX >= maxX) maxX = minX + 1;
+      if (minY >= maxY) maxY = minY + 1;
+      const plotW = Math.max(50, W - pad.left - pad.right);
+      const plotH = Math.max(50, H - pad.top - pad.bottom);
+      const toPxX = x => pad.left + ((x - minX) / (maxX - minX)) * plotW;
+      const toPxY = y => pad.top + plotH - ((y - minY) / (maxY - minY)) * plotH;
+      function buildTicks(minVal, maxVal, customStep) {
+      const list = [];
+      if (!isNaN(customStep) && customStep > 0) {
+        const count = (maxVal - minVal) / customStep;
+        if (count <= 200) {
+          const first = Math.ceil((minVal - 1e-12) / customStep) * customStep;
+          for (let v = first; v <= maxVal + 1e-12; v += customStep) {
+            list.push(Math.abs(v) < 1e-12 ? 0 : v);
+          }
+          return list;
+        }
+      }
+      const defaultTicks = 5;
+      for (let i = 0; i <= defaultTicks; i++) {
+        list.push(minVal + ((maxVal - minVal) * i) / defaultTicks);
+      }
+      return list;
+      }
+      const xTicks = buildTicks(minX, maxX, userXStep);
+      const yTicks = buildTicks(minY, maxY, userYStep);
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#475569';
+      ctx.font = '11px monospace';
+      xTicks.forEach(valX => {
+      const gx = toPxX(valX);
+      if (showGrid) {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.top);
+      ctx.lineTo(gx, pad.top + plotH);
+      ctx.stroke();
+      }
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.top + plotH);
+      ctx.lineTo(gx, pad.top + plotH + 4);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(fmt(valX), gx, pad.top + plotH + 17);
+      });
+      yTicks.forEach(valY => {
+      const gy = toPxY(valY);
+      if (showGrid) {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(pad.left, gy);
+      ctx.lineTo(pad.left + plotW, gy);
+      ctx.stroke();
+      }
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(pad.left - 4, gy);
+      ctx.lineTo(pad.left, gy);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillText(fmt(valY), pad.left - 8, gy + 4);
+      });
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      if (xTitle) {
+      ctx.textAlign = 'center';
+      ctx.fillText(xTitle, pad.left + plotW / 2, H - 12);
+      }
+      if (yTitle) {
+      ctx.save();
+      ctx.translate(18, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(yTitle, 0, 0);
+      ctx.restore();
+      }
+      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.left, pad.top, plotW, plotH);
+      ctx.clip();
+      visibleSeries.forEach(sr => {
+      if (sr.fit && sr.pts.length >= 2) {
+      const allSeriesXs = sr.pts.map(p => p.x);
+      if (sr.bcastPt) allSeriesXs.push(sr.bcastPt.x);
+      if (sr.fcastPt) allSeriesXs.push(sr.fcastPt.x);
+      const sMinX = Math.min(...allSeriesXs);
+      const sMaxX = Math.max(...allSeriesXs);
+      ctx.save();
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= 150; i++) {
+      const x = sMinX + (sMaxX - sMinX) * (i / 150);
+      const y = sr.fit.predict(x);
+      if (!isFinite(y)) {
+      started = false;
+      continue;
+      }
+      const px = toPxX(x);
+      const py = toPxY(y);
+      if (!started) {
+      ctx.moveTo(px, py);
+      started = true;
+      } else {
+      ctx.lineTo(px, py);
+      }
+      }
+      ctx.stroke();
+      ctx.restore();
+      }
+      ctx.fillStyle = sr.color;
+      sr.pts.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(toPxX(p.x), toPxY(p.y), 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      });
+      [sr.bcastPt, sr.fcastPt].forEach(fp => {
+      if (!fp) return;
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(toPxX(fp.x), toPxY(fp.y), 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      });
+      });
+      ctx.restore();
+      // Right-aligned vertical legend with horizontal series names
+      if (hasLegend) {
+        const legendX = pad.left + plotW + 14;
+        let legendY = pad.top + 4;
+        const rowHeight = 22;
+        visibleSeries.forEach(sr => {
+          if (legendY + rowHeight > pad.top + plotH + 10) return;
+          ctx.fillStyle = sr.color;
+          ctx.fillRect(legendX, legendY, 12, 12);
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'left';
+          ctx.font = '12px system-ui, sans-serif';
+          const label = sr.name.length > 15 ? sr.name.slice(0, 14) + '…' : sr.name;
+          ctx.fillText(label, legendX + 17, legendY + 10);
+          legendY += rowHeight;
+        });
+      }
+    }
+    function exportCSV() {
+      let csv = '';
+      seriesResults.forEach(sr => {
+      const safeName = sr.name.replace(/"/g, '""');
+      csv += `"${safeName}"\n`;
+      csv += `Equation,"${sr.fit ? sr.fit.string : 'N/A'}"\n`;
+      csv += `Excel Formula,"${sr.fit ? sr.fit.excelFormula : 'N/A'}"\n`;
+      csv += `R-Squared,${sr.fit ? sr.fit.r2.toFixed(6) : 'N/A'}\n`;
+      csv += `Y-Intercept,"${sr.fit ? sr.fit.yIntercept : 'N/A'}"\n`;
+      csv += 'Type,X,Y (Empirical),Y (Predicted)\n';
+      if (sr.bcastPt) {
+      csv += `Backwards Forecast,${sr.bcastPt.x},,${sr.bcastPt.y}\n`;
+      }
+      sr.pts.forEach(p => {
+      const pred = sr.fit ? sr.fit.predict(p.x) : '';
+      csv += `Data,${p.x},${p.y},${pred}\n`;
+      });
+      if (sr.fcastPt) {
+      csv += `Forwards Forecast,${sr.fcastPt.x},,${sr.fcastPt.y}\n`;
+      }
+      csv += '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'Curve_Fits.csv';
+      link.click();
+    }
+    function getOptionalNumber(value) {
+      if (value === '' || value === null || value === undefined) return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+    async function exportProject() {
+      snapshotData();
+      if (shareXData) syncSharedXData();
+
+      const sCount = Math.max(1, parseInt(document.getElementById('numSeries').value, 10) || 1);
+      const pCount = Math.max(2, Math.min(100, parseInt(document.getElementById('numPoints').value, 10) || 5));
+
+      const project = {
+        format: 'engineering-curve-fitter-project',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        dataPointCount: pCount,
+        settings: {
+          shareXData,
+          chartTitle: document.getElementById('chartTitle').value,
+          xTitle: document.getElementById('xTitle').value,
+          yTitle: document.getElementById('yTitle').value,
+          showGrid: document.getElementById('showGrid').checked,
+          xStep: getOptionalNumber(document.getElementById('xStep').value),
+          yStep: getOptionalNumber(document.getElementById('yStep').value),
+          xMin: getOptionalNumber(document.getElementById('xMin').value),
+          xMax: getOptionalNumber(document.getElementById('xMax').value),
+          yMin: getOptionalNumber(document.getElementById('yMin').value),
+          yMax: getOptionalNumber(document.getElementById('yMax').value)
+        },
+        series: []
+      };
+
+      for (let s = 0; s < sCount; s++) {
+        const points = [];
+        for (let p = 0; p < pCount; p++) {
+          points.push({
+            x: getOptionalNumber(savedData[`x_${shareXData ? 0 : s}_${p}`]),
+            y: getOptionalNumber(savedData[`y_${s}_${p}`])
+          });
+        }
+
+        const forecastSeries = shareXData ? 0 : s;
+        const degree = parseInt(savedData[`deg_${s}`], 10) || 2;
+
+        project.series.push({
+          name: savedData[`name_${s}`] ?? `Series ${s + 1}`,
+          color: savedData[`color_${s}`] || getDefaultSeriesColor(s),
+          model: savedData[`type_${s}`] || 'auto',
+          polynomialDegree: Math.max(2, Math.min(8, degree)),
+          backcastX: getOptionalNumber(savedData[`bcast_x_${forecastSeries}`]),
+          forecastX: getOptionalNumber(savedData[`fcast_x_${forecastSeries}`]),
+          points,
+          visible: savedData[`visible_${s}`] !== false
+        });
+      }
+
+      const jsonString = JSON.stringify(project, null, 2);
+      const defaultFilename = `Curve_Fitter_Project_${new Date().toISOString().slice(0, 10)}.json`;
+
+      // 1. Modern Chromium browsers (Chrome, Edge, Opera): opens native Save As dialog
+      if ('showSaveFilePicker' in window) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: defaultFilename,
+            types: [
+              {
+                description: 'Curve Fitter Project (JSON)',
+                accept: { 'application/json': ['.json'] }
+              }
+            ]
+          });
+
+          const writable = await handle.createWritable();
+          await writable.write(jsonString);
+          await writable.close();
+          return;
+        } catch (err) {
+          // Stop if the user simply clicked "Cancel" in the dialog
+          if (err.name === 'AbortError') return;
+          console.error('Save picker failed, falling back to download:', err);
+        }
+      }
+
+      // 2. Fallback for Firefox, Safari, or non-HTTPS contexts
+      const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = defaultFilename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+    function validateProject(project) {
+      if (!project || typeof project !== 'object' || Array.isArray(project)) {
+        throw new Error('The selected file is not a valid project object.');
+      }
+      if (project.format !== 'engineering-curve-fitter-project' || project.version !== 1) {
+        throw new Error('This file is not a supported Engineering Curve Fitter project.');
+      }
+      const { settings, series, dataPointCount } = project;
+      if (!Number.isInteger(dataPointCount) || dataPointCount < 2 || dataPointCount > 100) {
+        throw new Error('The project must contain between 2 and 100 data points.');
+      }
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+        throw new Error('Project settings are missing or invalid.');
+      }
+      if (typeof settings.shareXData !== 'boolean' || typeof settings.showGrid !== 'boolean') {
+        throw new Error('Project display settings are invalid.');
+      }
+      for (const key of ['chartTitle', 'xTitle', 'yTitle']) {
+        if (typeof settings[key] !== 'string') throw new Error(`Project setting "${key}" is invalid.`);
+      }
+      for (const key of ['xStep', 'yStep', 'xMin', 'xMax', 'yMin', 'yMax']) {
+        if (settings[key] !== null && (typeof settings[key] !== 'number' || !Number.isFinite(settings[key]))) {
+          throw new Error(`Project setting "${key}" must be a finite number or null.`);
+        }
+      }
+      const modelTypes = new Set(['none', 'auto', 'linear', 'poly', 'sqrt', 'inv', 'inv2', 'saturation', 'exponential', 'logarithmic', 'power', 'power_offset']);
+      if (!Array.isArray(series) || series.length === 0) {
+        throw new Error('The project must contain at least one series.');
+      }
+      series.forEach((item, index) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          throw new Error(`Series ${index + 1} is invalid.`);
+        }
+        if (typeof item.name !== 'string' || typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color)) {
+          throw new Error(`Series ${index + 1} has an invalid name or color.`);
+        }
+        if (!modelTypes.has(item.model)) throw new Error(`Series ${index + 1} has an unsupported fit model.`);
+        if (!Number.isInteger(item.polynomialDegree) || item.polynomialDegree < 2 || item.polynomialDegree > 8) {
+          throw new Error(`Series ${index + 1} has an invalid polynomial degree.`);
+        }
+        if (!Array.isArray(item.points) || item.points.length !== dataPointCount) {
+          throw new Error(`Series ${index + 1} must have ${dataPointCount} data points.`);
+        }
+        for (const point of item.points) {
+          if (!point || typeof point !== 'object' || Array.isArray(point)) {
+            throw new Error(`Series ${index + 1} contains an invalid data point.`);
+          }
+          for (const axis of ['x', 'y']) {
+            if (point[axis] !== null && (typeof point[axis] !== 'number' || !Number.isFinite(point[axis]))) {
+              throw new Error(`Series ${index + 1} contains an invalid ${axis.toUpperCase()} value.`);
+            }
+          }
+        }
+        for (const key of ['backcastX', 'forecastX']) {
+          if (item[key] !== null && (typeof item[key] !== 'number' || !Number.isFinite(item[key]))) {
+            throw new Error(`Series ${index + 1} contains an invalid forecast value.`);
+          }
+        }
+        if (item.visible !== undefined && typeof item.visible !== 'boolean') {
+          throw new Error(`Series ${index + 1} has an invalid visibility flag.`);
+        }
+      });
+    }
+    function restoreProject(project) {
+      validateProject(project);
+      const nextData = {};
+      project.series.forEach((item, s) => {
+        nextData[`name_${s}`] = item.name;
+        nextData[`color_${s}`] = item.color;
+        nextData[`type_${s}`] = item.model;
+        nextData[`deg_${s}`] = String(item.polynomialDegree);
+        nextData[`bcast_x_${s}`] = item.backcastX === null ? '' : String(item.backcastX);
+        nextData[`fcast_x_${s}`] = item.forecastX === null ? '' : String(item.forecastX);
+        nextData[`visible_${s}`] = item.visible !== false;
+        item.points.forEach((point, p) => {
+          nextData[`x_${s}_${p}`] = point.x === null ? '' : String(point.x);
+          nextData[`y_${s}_${p}`] = point.y === null ? '' : String(point.y);
+        });
+      });
+      savedData = nextData;
+      shareXData = project.settings.shareXData;
+      document.getElementById('numSeries').value = String(project.series.length);
+      document.getElementById('numPoints').value = String(project.dataPointCount);
+      document.getElementById('shareXData').checked = shareXData;
+      document.getElementById('chartTitle').value = project.settings.chartTitle;
+      document.getElementById('xTitle').value = project.settings.xTitle;
+      document.getElementById('yTitle').value = project.settings.yTitle;
+      document.getElementById('showGrid').checked = project.settings.showGrid;
+      for (const key of ['xStep', 'yStep', 'xMin', 'xMax', 'yMin', 'yMax']) {
+      document.getElementById(key).value = project.settings[key] === null ? '' : String(project.settings[key]);
+      }
+      clearSelection();
+      buildTable();
+    }
+    async function importProjectFile(event) {
+      const input = event.currentTarget;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+      const project = JSON.parse(await file.text());
+      restoreProject(project);
+      } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`Unable to load project: ${message}`);
+      } finally {
+      input.value = '';
+      }
+    }
+    function getSeriesFitSummary(s) {
+      if (savedData[`type_${s}`] === 'none') return 'No trendline';
+      const sr = seriesResults.find(item => item.index === s + 1);
+      if (sr && sr.fit && isFinite(sr.fit.r2)) {
+        return `${sr.fit.string}\nR² = ${sr.fit.r2.toFixed(5)} | y(0) = ${sr.fit.yIntercept}`;
+      }
+      const eqText = document.querySelector(`#eq_${s} .eq-text`)?.innerText.trim();
+      return eqText || '—';
+    }
+    window.addEventListener('beforeprint', () => {
+      const originalTable = document.querySelector('.panel table');
+      if (!originalTable) return;
+
+      snapshotData();
+      if (shareXData) syncSharedXData();
+
+      document.querySelectorAll('.print-tables-wrapper').forEach(el => el.remove());
+
+      const sCount = Math.max(1, parseInt(document.getElementById('numSeries')?.value, 10) || 1);
+      const pCount = Math.max(2, Math.min(100, parseInt(document.getElementById('numPoints')?.value, 10) || 5));
+      const isSharedX = Boolean(shareXData);
+      const xLabel = document.getElementById('xTitle')?.value.trim() || 'X';
+      const yLabel = document.getElementById('yTitle')?.value.trim() || 'Y';
+
+      const SERIES_PER_CHUNK = isSharedX ? 5 : 3;
+
+      const container = document.createElement('div');
+      container.className = 'print-tables-wrapper';
+
+      for (let startS = 0; startS < sCount; startS += SERIES_PER_CHUNK) {
+        const endS = Math.min(startS + SERIES_PER_CHUNK, sCount);
+        const table = document.createElement('table');
+        table.className = 'print-table-chunk';
+
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+
+        if (isSharedX) {
+          const nameRow = document.createElement('tr');
+          const fitRow = document.createElement('tr');
+
+          ['Pt', xLabel].forEach(text => {
+            const th = document.createElement('th');
+            th.rowSpan = 2;
+            th.textContent = text;
+            nameRow.appendChild(th);
+          });
+
+          for (let s = startS; s < endS; s++) {
+            const nameTh = document.createElement('th');
+            nameTh.className = 'series-start';
+            nameTh.style.borderTop = `3px solid ${getSeriesColor(s)}`;
+            nameTh.textContent = savedData[`name_${s}`]?.trim() || `Series ${s + 1}`;
+            nameRow.appendChild(nameTh);
+
+            const fitTh = document.createElement('th');
+            fitTh.className = 'print-fit-summary series-start';
+            fitTh.style.whiteSpace = 'pre-line';
+            fitTh.textContent = getSeriesFitSummary(s);
+            fitRow.appendChild(fitTh);
+          }
+
+          thead.appendChild(nameRow);
+          thead.appendChild(fitRow);
+        } else {
+          const nameRow = document.createElement('tr');
+          const fitRow = document.createElement('tr');
+          const axisRow = document.createElement('tr');
+
+          const cornerTh = document.createElement('th');
+          cornerTh.rowSpan = 3;
+          cornerTh.textContent = 'Pt';
+          nameRow.appendChild(cornerTh);
+
+          for (let s = startS; s < endS; s++) {
+            const nameTh = document.createElement('th');
+            nameTh.colSpan = 2;
+            nameTh.className = 'series-start';
+            nameTh.style.borderTop = `3px solid ${getSeriesColor(s)}`;
+            nameTh.textContent = savedData[`name_${s}`]?.trim() || `Series ${s + 1}`;
+            nameRow.appendChild(nameTh);
+
+            const fitTh = document.createElement('th');
+            fitTh.colSpan = 2;
+            fitTh.className = 'print-fit-summary series-start';
+            fitTh.style.whiteSpace = 'pre-line';
+            fitTh.textContent = getSeriesFitSummary(s);
+            fitRow.appendChild(fitTh);
+
+            [xLabel, yLabel].forEach((axisText, idx) => {
+              const axisTh = document.createElement('th');
+              if (idx === 0) axisTh.className = 'series-start';
+              axisTh.textContent = axisText;
+              axisRow.appendChild(axisTh);
+            });
+          }
+
+          thead.appendChild(nameRow);
+          thead.appendChild(fitRow);
+          thead.appendChild(axisRow);
+        }
+
+        // Helper to build Backcast / Forecast rows when populated
+        function appendForecastRow(label, xPrefix, yPrefix) {
+          const hasAnyValue = isSharedX
+            ? (savedData[`${xPrefix}_0`] ?? '') !== ''
+            : Array.from({ length: endS - startS }, (_, i) => savedData[`${xPrefix}_${startS + i}`] ?? '').some(v => v !== '');
+
+          if (!hasAnyValue) return;
+
+          const tr = document.createElement('tr');
+          tr.className = 'forecast-row';
+
+          const lblTd = document.createElement('td');
+          lblTd.textContent = label;
+          tr.appendChild(lblTd);
+
+          if (isSharedX) {
+            const xTd = document.createElement('td');
+            xTd.textContent = savedData[`${xPrefix}_0`] ?? '';
+            tr.appendChild(xTd);
+
+            for (let s = startS; s < endS; s++) {
+              const yTd = document.createElement('td');
+              yTd.className = 'series-start forecast-out';
+              yTd.textContent = document.getElementById(`${yPrefix}_${s}`)?.textContent ?? '—';
+              tr.appendChild(yTd);
+            }
+          } else {
+            for (let s = startS; s < endS; s++) {
+              const xTd = document.createElement('td');
+              xTd.className = 'series-start';
+              xTd.textContent = savedData[`${xPrefix}_${s}`] ?? '';
+              tr.appendChild(xTd);
+
+              const yTd = document.createElement('td');
+              yTd.className = 'forecast-out';
+              yTd.textContent = document.getElementById(`${yPrefix}_${s}`)?.textContent ?? '—';
+              tr.appendChild(yTd);
+            }
+          }
+
+          tbody.appendChild(tr);
+        }
+
+        // Backcast row (only shown if at least one series in this chunk has a backcast X)
+        appendForecastRow('Backcast', 'bcast_x', 'bcast_y');
+
+        // Data rows
+        for (let p = 0; p < pCount; p++) {
+          const tr = document.createElement('tr');
+
+          const idxTd = document.createElement('td');
+          idxTd.textContent = p + 1;
+          tr.appendChild(idxTd);
+
+          if (isSharedX) {
+            const xTd = document.createElement('td');
+            xTd.textContent = savedData[`x_0_${p}`] ?? '';
+            tr.appendChild(xTd);
+
+            for (let s = startS; s < endS; s++) {
+              const yTd = document.createElement('td');
+              yTd.className = 'series-start';
+              yTd.textContent = savedData[`y_${s}_${p}`] ?? '';
+              tr.appendChild(yTd);
+            }
+          } else {
+            for (let s = startS; s < endS; s++) {
+              const xTd = document.createElement('td');
+              xTd.className = 'series-start';
+              xTd.textContent = savedData[`x_${s}_${p}`] ?? '';
+              tr.appendChild(xTd);
+
+              const yTd = document.createElement('td');
+              yTd.textContent = savedData[`y_${s}_${p}`] ?? '';
+              tr.appendChild(yTd);
+            }
+          }
+
+          tbody.appendChild(tr);
+        }
+
+        // Forecast row (only shown if at least one series in this chunk has a forecast X)
+        appendForecastRow('Forecast', 'fcast_x', 'fcast_y');
+
+        table.appendChild(thead);
+        table.appendChild(tbody);
+        container.appendChild(table);
+      }
+
+      originalTable.classList.add('print-hide-table');
+      originalTable.parentNode.insertBefore(container, originalTable);
+    });
+    
+    window.addEventListener('afterprint', () => {
+      document.querySelectorAll('.print-tables-wrapper').forEach(el => el.remove());
+      const originalTable = document.querySelector('.panel table');
+      if (originalTable) originalTable.classList.remove('print-hide-table');
+    });
+
+    const resizeObserver = new ResizeObserver(() => drawChart());
+    resizeObserver.observe(document.getElementById('chartWrapper'));
+    initializeSymbolPicker();
+    // Default example shown on load (Dry Cooler Heat Rejection). "Reset Grid" still clears to a blank grid.
+    const DEFAULT_PROJECT = {
+  "format": "engineering-curve-fitter-project",
+  "version": 1,
+  "exportedAt": "2026-11-23T19:14:52.344Z",
+  "dataPointCount": 5,
+  "settings": {
+    "shareXData": false,
+    "chartTitle": "DRY COOLER HEAT REJECTION EFFICIENCY",
+    "xTitle": "COOLANT FLOW RATE (GPM)",
+    "yTitle": "HEAT REJECTION (kW/Δ°C)",
+    "showGrid": true,
+    "xStep": 25,
+    "yStep": null,
+    "xMin": 0,
+    "xMax": 125,
+    "yMin": null,
+    "yMax": null
+  },
+  "series": [
+    {
+      "name": "Series 1",
+      "color": "#2563eb",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 24,
+          "y": 5.01
+        },
+        {
+          "x": 32,
+          "y": 5.99
+        },
+        {
+          "x": 40,
+          "y": 6.77
+        },
+        {
+          "x": 48,
+          "y": 7.35
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 2",
+      "color": "#dc2626",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 48,
+          "y": 6.96
+        },
+        {
+          "x": 64,
+          "y": 7.72
+        },
+        {
+          "x": 80,
+          "y": 8.24
+        },
+        {
+          "x": 96,
+          "y": 8.66
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 3",
+      "color": "#059669",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 39,
+          "y": 6.91
+        },
+        {
+          "x": 52,
+          "y": 7.88
+        },
+        {
+          "x": 65,
+          "y": 8.51
+        },
+        {
+          "x": 78,
+          "y": 8.98
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 4",
+      "color": "#d97706",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 60,
+          "y": 8.02
+        },
+        {
+          "x": 80,
+          "y": 8.77
+        },
+        {
+          "x": 100,
+          "y": 9.24
+        },
+        {
+          "x": 120,
+          "y": 9.61
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 5",
+      "color": "#7c3aed",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 24,
+          "y": 5.33
+        },
+        {
+          "x": 32,
+          "y": 6.56
+        },
+        {
+          "x": null,
+          "y": null
+        },
+        {
+          "x": null,
+          "y": null
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 6",
+      "color": "#0891b2",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 48,
+          "y": 7.86
+        },
+        {
+          "x": 64,
+          "y": 8.72
+        },
+        {
+          "x": 80,
+          "y": 9.29
+        },
+        {
+          "x": 96,
+          "y": 9.66
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 7",
+      "color": "#be185d",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 48,
+          "y": 8.81
+        },
+        {
+          "x": 64,
+          "y": 10.19
+        },
+        {
+          "x": 80,
+          "y": 11.24
+        },
+        {
+          "x": 96,
+          "y": 11.97
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 8",
+      "color": "#4f46e5",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 60,
+          "y": 10.5
+        },
+        {
+          "x": 80,
+          "y": 11.92
+        },
+        {
+          "x": 100,
+          "y": 12.92
+        },
+        {
+          "x": 120,
+          "y": 13.65
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "Series 9",
+      "color": "#c1551f",
+      "model": "auto",
+      "polynomialDegree": 2,
+      "backcastX": null,
+      "forecastX": 125,
+      "points": [
+        {
+          "x": 48,
+          "y": 9.76
+        },
+        {
+          "x": 64,
+          "y": 11.45
+        },
+        {
+          "x": 80,
+          "y": 12.65
+        },
+        {
+          "x": null,
+          "y": null
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
+    }
+  ]
+};
+    try {
+      restoreProject(DEFAULT_PROJECT);
+    } catch (error) {
+      console.warn('Default example could not be loaded:', error);
+      buildTable();
+    }
+  </script>
+</body>
+</html>

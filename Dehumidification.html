@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dehumidifier Psychrometric Enthalpy Breakdown</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover { background: #f1f5f9; }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover { background: var(--accent-hover); }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Controls */
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-section + .control-section {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+    }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 8px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-group label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    input[type="number"] {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+      width: 130px;
+    }
+
+    select {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+      min-width: 200px;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .hidden { display: none !important; }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    input.invalid {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    .hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .update-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+    }
+
+    .status-message {
+      min-height: 1.2em;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-message.error { color: var(--danger); font-weight: 600; }
+    .status-message.stale { color: var(--warn-text); font-weight: 600; }
+
+    /* Layout */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .panel-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge.stale {
+      background: #fef3c7;
+      color: var(--warn-text);
+    }
+
+    .notice {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--warn-border);
+      border-left-width: 4px;
+      border-radius: 6px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.82rem;
+      display: none;
+    }
+
+    /* Metrics */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 1000px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .metrics { grid-template-columns: 1fr; }
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .metric .m-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric .m-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .metric .m-delta {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    /* Chart */
+    .canvas-wrap { position: relative; width: 100%; }
+
+    canvas {
+      width: 100%;
+      height: 520px;
+      display: block;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+      cursor: crosshair;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      display: none;
+      z-index: 10;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+    }
+
+    .legend-note {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Table */
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 8px;
+      white-space: nowrap;
+    }
+
+    thead th { background: #f1f5f9; font-weight: 700; }
+    td.left { text-align: left; }
+    td.note { text-align: left; color: var(--muted); white-space: normal; }
+    tbody th { background: #f8fafc; font-weight: 700; text-align: left; }
+
+    @media print {
+      @page { size: landscape; margin: 0.4in; }
+      .toolbar-actions, .controls, .tooltip { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .panel, .metric { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+<!-- PORTFOLIO-NAV-STYLE:START -->
+<style>
+  .pfnav { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 16px;
+    background: #0f172a; color: #e2e8f0; font: 500 0.82rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+  .pfnav * { box-sizing: border-box; }
+  .pfnav-brand { color: #fff; font-weight: 700; text-decoration: none; margin-right: 10px; white-space: nowrap; letter-spacing: 0.01em; }
+  .pfnav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .pfnav-links::-webkit-scrollbar { display: none; }
+  .pfnav a.pfnav-link { color: #cbd5e1; text-decoration: none; padding: 7px 11px; border-radius: 6px; white-space: nowrap; }
+  .pfnav a.pfnav-link:hover { background: #1e293b; color: #fff; }
+  .pfnav a.pfnav-link[aria-current="page"] { background: #2563eb; color: #fff; }
+  .pfnav a:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+  .pfnav-sep { width: 1px; height: 18px; background: #334155; margin: 0 6px; flex: none; }
+  html { scroll-padding-top: 56px; }
+  body { margin-top: 56px !important; }
+  @media (max-width: 640px) { .pfnav-brand span { display: none; } .pfnav { padding: 0 8px; } }
+  @media print { .pfnav { display: none !important; } body { margin-top: 0 !important; } }
+</style>
+<!-- PORTFOLIO-NAV-STYLE:END -->
+</head>
+<body>
+<!-- PORTFOLIO-NAV:START -->
+<nav class="pfnav" aria-label="Portfolio navigation"><a class="pfnav-brand" href="index.html" title="Back to the portfolio home page">J. Honeycutt<span> · Engineering Calculators</span></a><div class="pfnav-links"><a class="pfnav-link" href="index.html">Home</a><span class="pfnav-sep" aria-hidden="true"></span><a class="pfnav-link" href="Evaporative_Cooling.html">Evaporative Cooling</a><a class="pfnav-link" href="Dehumidification.html" aria-current="page">Dehumidifier</a><a class="pfnav-link" href="Duct_Network_Solver.html">Duct Network</a><a class="pfnav-link" href="Shell%26Tube_HeatX.html">Shell &amp; Tube HX</a><a class="pfnav-link" href="Engineering_Curve_Fitter.html">Curve Fitter</a></div></nav>
+<!-- PORTFOLIO-NAV:END -->
+
+  <header>
+    <div>
+      <h1>Dehumidifier Psychrometric Enthalpy Breakdown</h1>
+      <p class="subtitle">Latent, sensible &amp; compressor reheat enthalpy across entering, post-evaporator and leaving air states</p>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="btnReset">Reset Defaults</button>
+      <button type="button" id="btnPrint" class="primary">Export PDF / Print</button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="control-section">
+      <div class="section-title">1. Entering Air State</div>
+      <div class="control-row">
+        <div class="control-group">
+          <label for="tIn">Entering Dry-Bulb (°F)</label>
+          <input type="number" id="tIn" value="75" min="-20" max="120" step="0.5" />
+          <span class="hint">-20 – 120</span>
+        </div>
+        <div class="control-group">
+          <label for="rhIn">Entering RH (%)</label>
+          <input type="number" id="rhIn" value="60" min="5" max="100" step="1" />
+          <span class="hint">5 – 100</span>
+        </div>
+        <div class="control-group">
+          <label for="pressure">Atmospheric Pressure (psi)</label>
+          <input type="number" id="pressure" value="14.696" min="8" max="16" step="0.001" />
+          <span class="hint">14.696 = sea level</span>
+        </div>
+        <div class="control-group">
+          <label for="airflow">Airflow (CFM)</label>
+          <input type="number" id="airflow" value="1000" min="50" max="50000" step="50" />
+          <span class="hint">Measured at entering air state</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-section">
+      <div class="section-title">2. Post-Evaporator State</div>
+      <div class="control-row">
+        <div class="control-group">
+          <label for="tEvap">Post-Evap Dry-Bulb (°F)</label>
+          <input type="number" id="tEvap" value="50" min="-20" max="120" step="0.5" />
+          <span class="hint">-20 – 120, must not exceed entering</span>
+        </div>
+        <div class="control-group">
+          <label for="rhEvap">Post-Evap RH (%)</label>
+          <input type="number" id="rhEvap" value="95" min="50" max="100" step="1" />
+          <span class="hint">50 – 100</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-section">
+      <div class="section-title">3. Compressor Model</div>
+      <div class="control-row">
+        <div class="control-group">
+          <label for="copMode">COP Method</label>
+          <select id="copMode">
+            <option value="carnot" selected>Carnot fraction (responds to lift)</option>
+            <option value="fixed">Fixed COP</option>
+          </select>
+          <span class="hint">Compressor work = evaporator load ÷ COP</span>
+        </div>
+        <div class="control-group carnot-only">
+          <label for="carnotFrac">Carnot Efficiency (0–1)</label>
+          <input type="number" id="carnotFrac" value="0.45" min="0.1" max="0.9" step="0.01" />
+          <span class="hint">Typical small units: 0.40 – 0.55</span>
+        </div>
+        <div class="control-group">
+          <label for="evapApproach">Evaporator Approach (°F)</label>
+          <input type="number" id="evapApproach" value="10" min="0" max="30" step="1" />
+          <span class="hint">Leaving air minus coil temp (also sets frost check)</span>
+        </div>
+        <div class="control-group carnot-only">
+          <label for="condApproach">Condenser Approach (°F)</label>
+          <input type="number" id="condApproach" value="15" min="0" max="40" step="1" />
+          <span class="hint">Refrigerant temp minus leaving air</span>
+        </div>
+        <div class="control-group fixed-only hidden">
+          <label for="fixedCop">Fixed COP</label>
+          <input type="number" id="fixedCop" value="3" min="1" max="8" step="0.1" />
+          <span class="hint">Evaporator load ÷ compressor work</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="update-row">
+      <button type="button" id="btnUpdate" class="primary">Update Chart</button>
+      <div class="status-message" id="status"></div>
+    </div>
+  </section>
+
+  <section class="metrics">
+    <div class="metric">
+      <div class="m-label">Entering Dew Point</div>
+      <div class="m-value" id="mDew">—</div>
+      <div class="m-delta">&nbsp;</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Leaving Air Temp</div>
+      <div class="m-value" id="mTemp">—</div>
+      <div class="m-delta" id="mTempD">&nbsp;</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Leaving Air RH</div>
+      <div class="m-value" id="mRH">—</div>
+      <div class="m-delta" id="mRHD">&nbsp;</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Effective COP</div>
+      <div class="m-value" id="mCop">—</div>
+      <div class="m-delta" id="mCopD">&nbsp;</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Enthalpy Breakdown (Btu / lb dry air)</span>
+      <span class="badge" id="badge">Current</span>
+    </div>
+    <div class="notice" id="notice"></div>
+    <div class="canvas-wrap">
+      <canvas id="chart" role="img" aria-label="Stacked bar chart of latent, sensible and compressor enthalpy at each air state"></canvas>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <div class="legend-note">Hover over any bar segment for details.</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <span class="panel-title">State Points</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>Dry-Bulb (°F)</th>
+            <th>RH (%)</th>
+            <th>Humidity Ratio (gr/lb)</th>
+            <th>Latent (Btu/lb)</th>
+            <th>Sensible (Btu/lb)</th>
+            <th>Compressor (Btu/lb)</th>
+            <th>Total (Btu/lb)</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Compressor Energy Balance (per lb dry air)</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <tbody id="compBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    "use strict";
+
+    // <calc>
+    // Psychrometric functions (IP units), ported from psychrolib (ASHRAE Fundamentals, Hyland-Wexler).
+    const TRIPLE_POINT_WATER_F = 32.018;
+
+    function satVapPres(tF) {                       // psi
+      const T = tF + 459.67;
+      let ln;
+      if (tF <= TRIPLE_POINT_WATER_F) {
+        ln = -1.0214165e4 / T - 4.8932428 - 5.3765794e-3 * T + 1.9202377e-7 * T ** 2
+           + 3.5575832e-10 * T ** 3 - 9.0344688e-14 * T ** 4 + 4.1635019 * Math.log(T);
+      } else {
+        ln = -1.0440397e4 / T - 1.1294650e1 - 2.7022355e-2 * T + 1.2890360e-5 * T ** 2
+           - 2.4780681e-9 * T ** 3 + 6.5459673 * Math.log(T);
+      }
+      return Math.exp(ln);
+    }
+
+    function humRatioFromVapPres(pw, P) { return 0.621945 * pw / (P - pw); }
+    function humRatioFromRelHum(tF, rh, P) { return humRatioFromVapPres(rh * satVapPres(tF), P); }
+    function relHumFromHumRatio(tF, w, P) { return (P * w / (0.621945 + w)) / satVapPres(tF); }
+    function dryAirEnthalpy(tF) { return 0.240 * tF; }
+    function moistAirEnthalpy(tF, w) { return 0.240 * tF + w * (1061 + 0.444 * tF); }
+    function tDryBulbFromEnthalpy(h, w) { return (h - 1061 * w) / (0.240 + 0.444 * w); }
+
+    function dewPointFromRelHum(tF, rh) {           // bisection on saturation pressure
+      const pw = rh * satVapPres(tF);
+      let lo = -80, hi = tF;
+      for (let i = 0; i < 80; i++) {
+        const mid = (lo + hi) / 2;
+        if (satVapPres(mid) > pw) hi = mid; else lo = mid;
+      }
+      return (lo + hi) / 2;
+    }
+
+    function enthalpyFromRelHum(tF, rhPercent, P) {
+      const w = humRatioFromRelHum(tF, rhPercent / 100, P);
+      return enthalpyFromHumRatio(tF, w);
+    }
+
+    function enthalpyFromHumRatio(tF, w) {
+      const hs = dryAirEnthalpy(tF);
+      const ht = moistAirEnthalpy(tF, w);
+      return { hs, hl: ht - hs, w };
+    }
+
+    // Compressor model. Edit this function to change how compressor work is estimated.
+    //   qEvap      : heat removed from the air by the evaporator coil (Btu/lb dry air)
+    //   tEvapAir   : air temperature leaving the evaporator (°F)
+    //   tCondAir   : air temperature leaving the condenser (°F)  (iterated by compute())
+    // Returns the electrical work that ends up as heat in the airstream (Btu/lb dry air).
+    function calculateCompressorHeat(qEvap, tEvapAir, tCondAir, p) {
+      if (p.copMode === "fixed") {
+        return { work: qEvap / p.fixedCop, cop: p.fixedCop, tEvapRef: tEvapAir - p.evapApproach, tCondRef: null, lift: null };
+      }
+      const tEvapRef = tEvapAir - p.evapApproach;      // refrigerant saturation temps
+      const tCondRef = tCondAir + p.condApproach;
+      const lift = Math.max(tCondRef - tEvapRef, 10);   // guard against divide-by-zero
+      const cop = p.carnotFrac * (tEvapRef + 459.67) / lift;
+      return { work: qEvap / cop, cop, tEvapRef, tCondRef, lift };
+    }
+
+    function compute(p) {
+      const P = p.pressure;
+      const tdpIn = dewPointFromRelHum(p.tIn, p.rhIn / 100);
+      const inn = enthalpyFromRelHum(p.tIn, p.rhIn, P);
+
+      const noCondensation = p.tEvap >= tdpIn;
+      let evap, rhEvapActual;
+      if (noCondensation) {
+        // No condensation: moisture content is unchanged, so hold the entering humidity ratio.
+        evap = enthalpyFromHumRatio(p.tEvap, inn.w);
+        rhEvapActual = relHumFromHumRatio(p.tEvap, inn.w, P) * 100;
+      } else {
+        evap = enthalpyFromRelHum(p.tEvap, p.rhEvap, P);
+        rhEvapActual = p.rhEvap;
+      }
+
+      const hIn = inn.hs + inn.hl;
+      const hEvapTot = evap.hs + evap.hl;
+      const hlOut = evap.hl;
+
+      // Evaporator load = ALL enthalpy removed from the air (sensible + latent),
+      // less the energy the condensed water carries away (reference: liquid water at 32 °F = 0).
+      // If the coil is at or below freezing the water leaves as frost, which also gives up
+      // its latent heat of fusion (~143 Btu/lb), so the evaporator load goes up.
+      const dW = Math.max(0, inn.w - evap.w);
+      const coilTemp = p.tEvap - p.evapApproach;
+      const frost = dW > 0 && coilTemp <= 32;
+      const hfWater = frost ? -143.3 + 0.49 * (coilTemp - 32) : Math.max(0, coilTemp - 32);
+      const hCondensate = dW * hfWater;
+      const qEvap = Math.max(0, hIn - hEvapTot - hCondensate);
+
+      // Compressor work depends on condensing temp, which depends on leaving air temp,
+      // which depends on compressor work. Fixed-point iteration converges in a few passes.
+      let tOut = p.tEvap, comp;
+      for (let i = 0; i < 30; i++) {
+        comp = calculateCompressorHeat(qEvap, p.tEvap, tOut, p);
+        tOut = tDryBulbFromEnthalpy(hEvapTot + qEvap + comp.work, evap.w);
+      }
+      const hComp = comp.work;
+      const hTotalOut = hEvapTot + qEvap + hComp;     // = hIn - hCondensate + hComp
+      const hsOut = hTotalOut - hlOut - hComp;        // sensible reclaimed from the evaporator load
+      const rhOut = relHumFromHumRatio(tOut, evap.w, P) * 100;
+
+      // Sanity check: implied water removal per electrical kWh (compressor only, excludes fan)
+      const energyFactor = (hComp > 0 && dW > 0) ? (dW * 0.45359237) / (hComp / 3412.14) : null;
+
+      // Convert per-lb results to rates using the entering-air specific volume
+      const vol = 0.370486 * (p.tIn + 459.67) * (1 + 1.607858 * inn.w) / P;   // ft3 per lb dry air
+      const mDot = p.airflow * 60 / vol;                                        // lb dry air / hr
+      const KW = (btuPerLb) => btuPerLb * mDot / 3412.14;
+      const kw = { qEvap: KW(qEvap), comp: KW(hComp), net: KW(hTotalOut - hIn), qCond: KW(qEvap + hComp) };
+      const waterLbHr = dW * mDot;
+
+      return {
+        frost, coilTemp, mDot, kw, waterLbHr,
+        p, tdpIn, noCondensation, rhEvapActual,
+        hsIn: inn.hs, hlIn: inn.hl, wIn: inn.w,
+        hsEvap: evap.hs, hlEvap: evap.hl, wEvap: evap.w,
+        hlOut, hsOut, hComp, hTotalOut, tOut, rhOut,
+        qEvap, qCond: qEvap + hComp, hCondensate, comp, energyFactor, dW
+      };
+    }
+    // </calc>
+
+    // ---------- UI ----------
+    const $ = (id) => document.getElementById(id);
+
+    const DEFAULTS = { tIn: 75, rhIn: 60, pressure: 14.696, airflow: 1000, tEvap: 50, rhEvap: 95,
+                       copMode: "carnot", carnotFrac: 0.45, evapApproach: 10, condApproach: 15, fixedCop: 3 };
+    const FIELDS = [
+      { id: "tIn",        label: "Entering Dry-Bulb",      min: -20, max: 120 },
+      { id: "rhIn",       label: "Entering RH",            min: 5,   max: 100 },
+      { id: "pressure",   label: "Atmospheric Pressure",   min: 8,   max: 16 },
+      { id: "airflow",    label: "Airflow",                min: 50,  max: 50000 },
+      { id: "tEvap",      label: "Post-Evap Dry-Bulb",     min: -20, max: 120 },
+      { id: "rhEvap",     label: "Post-Evap RH",           min: 50,  max: 100 },
+      { id: "carnotFrac",   label: "Carnot Efficiency",     min: 0.1, max: 0.9, only: "carnot" },
+      { id: "evapApproach", label: "Evaporator Approach",   min: 0,   max: 30 },
+      { id: "condApproach", label: "Condenser Approach",    min: 0,   max: 40,  only: "carnot" },
+      { id: "fixedCop",     label: "Fixed COP",             min: 1,   max: 8,   only: "fixed" }
+    ];
+
+    const COLORS = { latent: "#636EFA", sensible: "#EF553B", comp: "#FFA15A" };
+    let last = null;
+    let hitRects = [];
+
+    function readInputs() {
+      const p = { copMode: $("copMode").value };
+      const errors = [];
+      FIELDS.forEach((f) => {
+        const el = $(f.id);
+        if (f.only && f.only !== p.copMode) { el.classList.remove("invalid"); return; }
+        const v = parseFloat(el.value);
+        el.classList.remove("invalid");
+        if (!Number.isFinite(v) || v < f.min || v > f.max) {
+          el.classList.add("invalid");
+          errors.push(`${f.label} must be between ${f.min} and ${f.max}.`);
+        } else {
+          p[f.id] = v;
+        }
+      });
+      if (!errors.length && p.tEvap > p.tIn) {
+        $("tEvap").classList.add("invalid");
+        errors.push("Post-evap dry-bulb can't be warmer than the entering dry-bulb.");
+      }
+      return { p, errors };
+    }
+
+    function setStatus(msg, cls) {
+      const s = $("status");
+      s.textContent = msg;
+      s.className = "status-message" + (cls ? " " + cls : "");
+    }
+
+    function setBadge(stale) {
+      const b = $("badge");
+      b.textContent = stale ? "Out of date – click Update Chart" : "Current";
+      b.className = "badge" + (stale ? " stale" : "");
+    }
+
+    function markStale() {
+      if (!last) return;
+      setBadge(true);
+      setStatus("Inputs changed. Click Update Chart to refresh the results.", "stale");
+    }
+
+    function update() {
+      const { p, errors } = readInputs();
+      if (errors.length) {
+        setStatus(errors[0], "error");
+        return;
+      }
+      last = compute(p);
+      renderMetrics(last);
+      renderNotice(last);
+      renderTable(last);
+      renderCompressor(last);
+      drawChart(last);
+      setBadge(false);
+      setStatus("Results are up to date.", "");
+    }
+
+    function renderMetrics(r) {
+      $("mDew").textContent = r.tdpIn.toFixed(1) + " °F";
+      $("mTemp").textContent = r.tOut.toFixed(1) + " °F";
+      $("mTempD").textContent = signed(r.tOut - r.p.tIn) + " °F vs. entering";
+      $("mRH").textContent = r.rhOut.toFixed(1) + " %";
+      $("mRHD").textContent = signed(r.rhOut - r.p.rhIn) + " % vs. entering";
+      $("mCop").textContent = r.qEvap > 0 ? r.comp.cop.toFixed(2) : "—";
+      $("mCopD").textContent = r.qEvap > 0 ? r.hComp.toFixed(2) + " Btu/lb compressor work" : "No cooling load";
+    }
+
+    function signed(v) { return (v >= 0 ? "+" : "") + v.toFixed(1); }
+
+    function renderNotice(r) {
+      const n = $("notice");
+      const msgs = [];
+      if (r.noCondensation) {
+        msgs.push(`Post-evap temperature (${r.p.tEvap.toFixed(1)} °F) is at or above the entering dew point (${r.tdpIn.toFixed(1)} °F), so no condensation occurs. Moisture content is held at the entering value and the Post-Evap RH input is ignored. The compressor still runs to remove sensible heat only.`);
+      }
+      if (r.frost) {
+        msgs.push(`Coil temperature (${r.coilTemp.toFixed(1)} °F) is at or below freezing, so moisture is removed as frost. This steady-state result ignores frost buildup, the resulting airflow loss and defrost energy.`);
+      }
+      n.style.display = msgs.length ? "block" : "none";
+      n.innerHTML = msgs.join("<br>");
+    }
+
+    function renderTable(r) {
+      const f1 = (v) => v.toFixed(1);
+      const rows = [
+        ["1. Entering Air",           r.p.tIn,   r.p.rhIn,        r.wIn,   r.hlIn,   r.hsIn,   0,       r.hsIn + r.hlIn],
+        ["2. Post-Evaporator",        r.p.tEvap, r.rhEvapActual,  r.wEvap, r.hlEvap, r.hsEvap, 0,       r.hsEvap + r.hlEvap],
+        ["3. Leaving Air (Reheated)", r.tOut,    r.rhOut,         r.wEvap, r.hlOut,  r.hsOut,  r.hComp, r.hTotalOut]
+      ];
+      $("tableBody").innerHTML = rows.map((x) =>
+        `<tr><th>${x[0]}</th><td>${f1(x[1])}</td><td>${f1(x[2])}</td><td>${(x[3] * 7000).toFixed(1)}</td>` +
+        `<td>${f1(x[4])}</td><td>${f1(x[5])}</td><td>${f1(x[6])}</td><td>${f1(x[7])}</td></tr>`
+      ).join("");
+    }
+
+    function renderCompressor(r) {
+      const c = r.comp, f2 = (v) => v.toFixed(2), f1 = (v) => v.toFixed(1);
+      const carnot = r.p.copMode === "carnot";
+      const rows = [
+        ["Dry-air mass flow", Math.round(r.mDot).toLocaleString() + " lb/hr", "Airflow ÷ specific volume of the entering air"],
+        ["Evaporator load (sensible + latent − condensate)", f2(r.qEvap) + " Btu/lb  |  " + f2(r.kw.qEvap) + " kW", "Heat the refrigerant pulls out of the air"],
+        ["Coil / evaporating temp", f1(c.tEvapRef) + " °F", "Post-evap air temp − evaporator approach"],
+        ["Condensing temp", carnot ? f1(c.tCondRef) + " °F" : "n/a", "Leaving air temp + condenser approach"],
+        ["Temperature lift", carnot ? f1(c.lift) + " °F" : "n/a", "Condensing − evaporating"],
+        ["Effective COP", r.qEvap > 0 ? f2(c.cop) : "n/a", carnot ? "Carnot efficiency × T_evap ÷ lift" : "User-specified"],
+        ["Compressor work", f2(r.hComp) + " Btu/lb  |  " + f2(r.kw.comp) + " kW", "Electrical input (fan not included); all of it becomes heat in the airstream"],
+        ["Reheat / condenser rejection", f2(r.qCond) + " Btu/lb  |  " + f2(r.kw.qCond) + " kW", "Evaporator load + compressor work; assumes ALL of it goes into the airstream"],
+        ["Net enthalpy gain of airstream", f2(r.hTotalOut - (r.hsIn + r.hlIn)) + " Btu/lb  |  " + f2(r.kw.net) + " kW", "≈ compressor power: the evaporator removes heat and the reheat coil puts it back"],
+        ["Water removed" + (r.frost ? " (as frost)" : ""), f2(r.waterLbHr) + " lb/hr  |  " + f1(r.waterLbHr * 24 / 1.043) + " pints/day", "Based on the entering air flow"],
+        ["Implied energy factor", r.energyFactor ? f2(r.energyFactor) + " L/kWh" : "n/a", "Water removed per kWh of compressor power (typical units: roughly 1.2 – 2.0, fan not included)"]
+      ];
+      $("compBody").innerHTML = rows.map((x) =>
+        `<tr><th>${x[0]}</th><td class="left"><b>${x[1]}</b></td><td class="note">${x[2]}</td></tr>`
+      ).join("");
+    }
+
+    // ---------- Chart ----------
+    function drawChart(r) {
+      const canvas = $("chart");
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      hitRects = [];
+
+      const font = (size, weight) => `${weight || 400} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+      const m = { l: 66, r: 20, t: 52, b: 62 };
+      const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+      let yMax = Math.max(r.hsIn + r.hlIn + r.hComp + 8, 55);
+      const step = yMax > 80 ? 10 : 5;
+      yMax = Math.ceil(yMax / step) * step;
+      const yPx = (v) => m.t + ph - (v / yMax) * ph;
+
+      // Grid + y axis
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.fillStyle = "#475569";
+      ctx.font = font(11);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= yMax; v += step) {
+        const y = Math.round(yPx(v)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(m.l, y); ctx.lineTo(W - m.r, y); ctx.stroke();
+        ctx.fillText(String(v), m.l - 8, y);
+      }
+      ctx.strokeStyle = "#94a3b8";
+      ctx.beginPath(); ctx.moveTo(m.l + 0.5, m.t); ctx.lineTo(m.l + 0.5, m.t + ph); ctx.lineTo(W - m.r, m.t + ph); ctx.stroke();
+
+      ctx.save();
+      ctx.translate(16, m.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.font = font(12, 600);
+      ctx.fillStyle = "#475569";
+      ctx.fillText("Enthalpy (Btu / lb dry air)", 0, 0);
+      ctx.restore();
+
+      // Legend
+      const legend = [["Latent Enthalpy", COLORS.latent], ["Sensible Enthalpy", COLORS.sensible], ["Compressor Heat (Sensible Gain)", COLORS.comp]];
+      ctx.font = font(12);
+      const widths = legend.map((l) => ctx.measureText(l[0]).width + 26);
+      let lx = W - m.r - widths.reduce((a, b) => a + b, 0);
+      lx = Math.max(m.l, lx);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      legend.forEach((l, i) => {
+        ctx.fillStyle = l[1];
+        ctx.fillRect(lx, 12, 12, 12);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(l[0], lx + 17, 18.5);
+        lx += widths[i];
+      });
+
+      // Data
+      const cats = [
+        { name: "1. Entering Air", lines: ["1. Entering Air"], state: `${r.p.tIn.toFixed(1)} °F, ${r.p.rhIn.toFixed(0)}% RH, ${(r.wIn * 7000).toFixed(1)} gr/lb`,
+          segs: [
+            { key: "Latent Enthalpy", val: r.hlIn, color: COLORS.latent, text: [`${r.p.rhIn.toFixed(0)}% RH`, `(${r.hlIn.toFixed(1)} Btu/lb)`] },
+            { key: "Sensible Enthalpy", val: r.hsIn, color: COLORS.sensible, text: [`${r.p.tIn.toFixed(1)} °F`, `(${r.hsIn.toFixed(1)} Btu/lb)`] }
+          ] },
+        { name: "2. Post-Evaporator (Before Reheat)", lines: ["2. Post-Evaporator", "(Before Reheat)"], state: `${r.p.tEvap.toFixed(1)} °F, ${r.rhEvapActual.toFixed(1)}% RH, ${(r.wEvap * 7000).toFixed(1)} gr/lb`,
+          segs: [
+            { key: "Latent Enthalpy", val: r.hlEvap, color: COLORS.latent, text: [`${r.rhEvapActual.toFixed(0)}% RH`, `(${r.hlEvap.toFixed(1)} Btu/lb)`] },
+            { key: "Sensible Enthalpy", val: r.hsEvap, color: COLORS.sensible, text: [`${r.p.tEvap.toFixed(1)} °F`, `(${r.hsEvap.toFixed(1)} Btu/lb)`] }
+          ] },
+        { name: "3. Leaving Air (After Reheat)", lines: ["3. Leaving Air", "(After Reheat)"], state: `${r.tOut.toFixed(1)} °F, ${r.rhOut.toFixed(1)}% RH, ${(r.wEvap * 7000).toFixed(1)} gr/lb`,
+          segs: [
+            { key: "Latent Enthalpy", val: r.hlOut, color: COLORS.latent, text: [`${r.rhOut.toFixed(1)}% RH`, `(${r.hlOut.toFixed(1)} Btu/lb)`] },
+            { key: "Sensible Enthalpy (reclaimed)", val: r.hsOut, color: COLORS.sensible, text: ["Reclaimed Sensible", `(${r.hsOut.toFixed(1)} Btu/lb)`] },
+            { key: "Compressor Heat (Sensible Gain)", val: r.hComp, color: COLORS.comp, text: null }
+          ] }
+      ];
+
+      const band = pw / cats.length;
+      const barW = Math.min(band * 0.62, 260);
+
+      cats.forEach((c, i) => {
+        const cx = m.l + band * i + band / 2;
+        const x0 = cx - barW / 2;
+        let cum = 0;
+
+        c.segs.forEach((s) => {
+          if (s.val <= 0) return;
+          const yTop = yPx(cum + s.val), yBot = yPx(cum);
+          ctx.fillStyle = s.color;
+          ctx.fillRect(x0, yTop, barW, yBot - yTop);
+          hitRects.push({ x: x0, y: yTop, w: barW, h: yBot - yTop, seg: s, cat: c });
+
+          if (s.text && (yBot - yTop) >= 38) {
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const mid = (yTop + yBot) / 2;
+            ctx.font = font(12, 700);
+            ctx.fillText(s.text[0], cx, mid - 8);
+            ctx.font = font(12);
+            ctx.fillText(s.text[1], cx, mid + 8);
+          }
+          cum += s.val;
+        });
+
+        // Final-state label above the leaving-air stack
+        if (i === 2) {
+          const yTop = yPx(cum);
+          ctx.fillStyle = "#0f172a";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "alphabetic";
+          ctx.font = font(12, 700);
+          ctx.fillText(`Final: ${r.tOut.toFixed(1)} °F`, cx, yTop - 22);
+          ctx.font = font(12);
+          ctx.fillText(`(+${r.hComp.toFixed(1)} Btu/lb)`, cx, yTop - 7);
+        }
+
+        // Category label
+        ctx.fillStyle = "#0f172a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = font(12, 600);
+        c.lines.forEach((ln, k) => ctx.fillText(ln, cx, m.t + ph + 22 + k * 16));
+      });
+    }
+
+    // Tooltip
+    const chartEl = $("chart");
+    const tip = $("tooltip");
+    chartEl.addEventListener("mousemove", (e) => {
+      const rect = chartEl.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const hit = hitRects.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+      if (!hit) { tip.style.display = "none"; return; }
+      tip.innerHTML = `<b>${hit.cat.name}</b><br>${hit.seg.key}: ${hit.seg.val.toFixed(2)} Btu/lb<br>${hit.cat.state}`;
+      tip.style.display = "block";
+      const wrapW = chartEl.clientWidth;
+      let left = x + 14;
+      if (left + tip.offsetWidth > wrapW) left = x - tip.offsetWidth - 14;
+      tip.style.left = Math.max(0, left) + "px";
+      tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + "px";
+    });
+    chartEl.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+
+    // Wiring
+    function applyMode() {
+      const fixed = $("copMode").value === "fixed";
+      document.querySelectorAll(".carnot-only").forEach((e) => e.classList.toggle("hidden", fixed));
+      document.querySelectorAll(".fixed-only").forEach((e) => e.classList.toggle("hidden", !fixed));
+    }
+    $("copMode").addEventListener("change", () => { applyMode(); markStale(); });
+    $("btnUpdate").addEventListener("click", update);
+    $("btnPrint").addEventListener("click", () => window.print());
+    $("btnReset").addEventListener("click", () => {
+      Object.keys(DEFAULTS).forEach((k) => { $(k).value = DEFAULTS[k]; });
+      applyMode();
+      update();
+    });
+    FIELDS.forEach((f) => {
+      $(f.id).addEventListener("input", markStale);
+      $(f.id).addEventListener("keydown", (e) => { if (e.key === "Enter") update(); });
+    });
+    window.addEventListener("resize", () => { if (last) drawChart(last); });
+
+    update();
+  </script>
+</body>
+</html>

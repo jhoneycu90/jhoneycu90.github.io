@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duct Network Pressure Solver</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --ok: #166534;
+      --ok-bg: #dcfce7;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+    .subtitle { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #f1f5f9; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* ---------- controls ---------- */
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .control-group { display: flex; flex-direction: column; gap: 4px; }
+    .control-group label, .fld > span {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    input[type="text"], input[type="number"], input[type="search"], select {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+      min-width: 0;
+      width: 100%;
+    }
+    .controls input { width: 120px; }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    input.invalid, .invalid-field input { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12); }
+    .hint { font-size: 0.72rem; color: var(--muted); }
+    .solve-group { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .solve-group button { padding: 9px 18px; font-size: 0.92rem; }
+    .status-message { font-size: 0.82rem; color: var(--muted); max-width: 360px; }
+    .status-message.error { color: var(--danger); font-weight: 600; }
+    .status-message.stale { color: var(--warn-text); font-weight: 600; }
+    .status-message.ok { color: var(--ok); font-weight: 600; }
+
+    /* ---------- metrics ---------- */
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 1000px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .metrics { grid-template-columns: 1fr; } }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      min-width: 0;
+    }
+    .metric .m-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .metric .m-value { font-size: 1.6rem; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric .m-value small { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    .metric .m-sub { font-size: 0.82rem; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .metrics.stale .metric .m-value { color: #94a3b8; }
+
+    /* ---------- panel + tabs ---------- */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .table-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 6px; }
+    .table-tabs button { border: none; background: transparent; padding: 5px 10px; font-size: 0.8rem; color: var(--muted); }
+    .table-tabs button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    .count-pill { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: #e2e8f0; font-size: 0.72rem; }
+    .count-pill.warn { background: #fef3c7; color: var(--warn-text); }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+    .badge.stale { background: #fef3c7; color: var(--warn-text); }
+    .badge.none { background: #e2e8f0; color: var(--muted); }
+    .badge.bad { background: #fee2e2; color: #991b1b; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .pane-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .pane-tools input[type="search"] { width: 280px; max-width: 100%; }
+    .pane-tools .spacer { flex: 1; }
+    .pane-tools .count { font-size: 0.8rem; color: var(--muted); }
+
+    .notice {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--warn-border);
+      border-left-width: 4px;
+      border-radius: 6px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.82rem;
+    }
+    .notice.error { border-color: var(--danger); background: var(--danger-soft); color: #991b1b; }
+    .notice ul { margin: 4px 0 0; padding-left: 18px; }
+    .notice li { margin: 2px 0; }
+    .linklike { border: none; background: none; padding: 0; color: inherit; text-decoration: underline; font-weight: 700; font-size: inherit; }
+    .linklike:hover { background: none; }
+
+    /* ---------- element rows ---------- */
+    #elList { display: flex; flex-direction: column; gap: 6px; }
+    .el-row { border: 1px solid var(--border); border-radius: 8px; background: #fff; position: relative; }
+    .el-row.open { border-color: #93c5fd; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08); }
+    .el-row.has-error { border-color: #fca5a5; }
+    .el-row.dragging { opacity: 0.5; }
+    .el-row.drop-before::before, .el-row.drop-after::after {
+      content: ""; position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); border-radius: 2px;
+    }
+    .el-row.drop-before::before { top: -5px; }
+    .el-row.drop-after::after { bottom: -5px; }
+    .el-head { display: flex; align-items: stretch; min-height: 42px; }
+    .grip, .trash {
+      border: none; background: transparent; color: #94a3b8; padding: 0 10px; border-radius: 0;
+      display: inline-flex; align-items: center; justify-content: center; flex: none;
+    }
+    .grip { cursor: grab; touch-action: none; border-radius: 8px 0 0 8px; }
+    .grip:active { cursor: grabbing; }
+    .grip:hover, .grip:focus-visible { color: var(--text); background: #f1f5f9; }
+    .trash { border-radius: 0 8px 8px 0; }
+    .trash:hover, .trash:focus-visible { color: var(--danger); background: var(--danger-soft); }
+    .filtering .grip { visibility: hidden; cursor: default; }
+    .el-toggle {
+      flex: 1; min-width: 0; border: none; background: transparent; border-radius: 0; text-align: left;
+      display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-weight: 400; flex-wrap: wrap;
+    }
+    .el-toggle:hover { background: #f8fafc; }
+    .chev { display: inline-flex; color: var(--muted); transition: transform 0.15s; flex: none; }
+    .el-row.open .chev { transform: rotate(90deg); }
+    .el-id { font-weight: 700; font-size: 0.92rem; }
+    .badge-type { font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #e2e8f0; color: #334155; }
+    .el-nodes { font-size: 0.82rem; color: var(--muted); }
+    .el-desc { font-size: 0.82rem; color: var(--muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+    .el-res { margin-left: auto; font-size: 0.8rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+    .el-res.stale { color: #94a3b8; }
+    .el-flag { display: none; align-items: center; padding: 0 6px; color: var(--danger); flex: none; }
+    .has-error .el-flag { display: inline-flex; }
+    .el-body { border-top: 1px solid #e2e8f0; padding: 12px 14px 14px 36px; background: #fcfdff; border-radius: 0 0 8px 8px; }
+    .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
+    .fields + .fields { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+    .fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .fld.wide { grid-column: span 2; }
+    @media (max-width: 480px) { .fld.wide { grid-column: span 1; } .el-body { padding-left: 14px; } }
+    .fld small { font-size: 0.7rem; color: var(--muted); line-height: 1.25; }
+    .el-msgs { margin-top: 10px; font-size: 0.8rem; color: #991b1b; }
+    .el-msgs:empty { display: none; }
+    .el-msgs div::before { content: "• "; }
+    .el-partner { margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+    .el-partner b { color: var(--text); }
+    .add-row {
+      width: 100%; margin-top: 8px; padding: 11px; border: 2px dashed var(--border); background: transparent;
+      color: var(--accent); border-radius: 8px; font-size: 0.9rem;
+    }
+    .add-row:hover { background: var(--accent-soft); border-color: #93c5fd; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 0.9rem; border: 1px dashed var(--border); border-radius: 8px; }
+
+    /* ---------- tables ---------- */
+    .table-scroll { overflow: auto; max-height: 640px; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center; }
+    th, td { border: 1px solid #cbd5e1; padding: 5px 8px; white-space: nowrap; }
+    thead th { position: sticky; top: 0; background: #f1f5f9; z-index: 2; font-weight: 700; user-select: none; }
+    thead th[data-sort] { cursor: pointer; }
+    thead th[data-sort]:hover { background: #e2e8f0; }
+    th .arrow { font-size: 0.7rem; color: var(--accent); margin-left: 3px; }
+    td.l, th.l { text-align: left; }
+    td.num { font-variant-numeric: tabular-nums; text-align: right; }
+    tr.top td { background: #fff7ed; }
+    .results-empty { padding: 28px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+    .stale-table { opacity: 0.55; }
+    .notes { margin: 0; padding-left: 18px; font-size: 0.84rem; color: var(--muted); line-height: 1.5; }
+    .warn-list { margin: 0 0 14px; padding: 0; list-style: none; font-size: 0.84rem; }
+    .warn-list li { padding: 7px 10px; border: 1px solid #fde68a; background: var(--warn-bg); border-radius: 6px; margin-bottom: 6px; color: var(--warn-text); }
+    .sub-title { font-size: 0.85rem; font-weight: 700; margin: 14px 0 6px; }
+
+    /* ---------- toast ---------- */
+    #toast {
+      position: fixed; left: 16px; bottom: 16px; z-index: 50; display: none; align-items: center; gap: 12px;
+      background: rgba(15, 23, 42, 0.95); color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); max-width: calc(100vw - 32px);
+    }
+    #toast button { background: transparent; color: #93c5fd; border: none; padding: 0; font-weight: 700; text-decoration: underline; }
+    #toast button:hover { background: transparent; }
+
+    .seg { display: inline-flex; gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 6px; }
+    .seg button { border: none; background: transparent; padding: 5px 10px; font-size: 0.8rem; color: var(--muted); }
+    .seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    .dg-sel { font-size: 0.8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    #pane-diagram { position: relative; }
+    .dg-wrap { overflow: auto; max-height: 720px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+    #pane-diagram.stale .dg-wrap { opacity: 0.55; }
+    .dg-edge { cursor: pointer; outline: none; }
+    .dg-edge .dg-halo { opacity: 0; }
+    .dg-edge:hover .dg-halo, .dg-edge:focus-visible .dg-halo { opacity: 0.25; }
+    [data-node] { cursor: default; }
+    .dg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; font-size: 0.78rem; color: var(--muted); }
+    .dg-ramp { width: 150px; height: 10px; border-radius: 5px; }
+    .dg-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .dg-sep { margin-left: 12px; }
+    .dg-tip { display: none; position: absolute; z-index: 5; pointer-events: none; min-width: 210px; max-width: 280px; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.3); }
+    .dg-tip .t-head b { color: #fff; font-size: 0.85rem; } .dg-tip .t-head span { color: #94a3b8; }
+    .dg-tip .t-desc { color: #94a3b8; margin: 2px 0 4px; }
+    .dg-tip .t-row { display: flex; justify-content: space-between; gap: 16px; margin-top: 3px; } .dg-tip .t-row b { color: #fff; }
+    .dg-tip .t-loss { color: #fdba74 !important; }
+    .dg-tip .t-hint { margin-top: 7px; color: #93c5fd; font-weight: 700; }
+    @media print { #dgTip, #dgZoomIn, #dgZoomOut { display: none !important; } .dg-wrap { max-height: none; overflow: visible; } #dgSvg { max-width: 100%; height: auto; } }
+    td.num.heated { color: #b45309; font-weight: 700; }
+    .fld select { width: 100%; }
+    .print-summary { display: none; }
+    @media print {
+      @page { size: landscape; margin: 0.4in; }
+      .toolbar-actions, .controls, .table-tabs, #toast, .pane-tools, .add-row, #pane-elements, #pane-warnings .notes { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .panel, .metric { box-shadow: none; border: 1px solid #ccc; }
+      .tab-pane { display: block !important; }
+      #pane-elements { display: none !important; }
+      .table-scroll { max-height: none !important; overflow: visible !important; }
+      .print-summary { display: block; margin: 0 0 12px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 10pt; }
+    }
+  </style>
+<!-- PORTFOLIO-NAV-STYLE:START -->
+<style>
+  .pfnav { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 16px;
+    background: #0f172a; color: #e2e8f0; font: 500 0.82rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+  .pfnav * { box-sizing: border-box; }
+  .pfnav-brand { color: #fff; font-weight: 700; text-decoration: none; margin-right: 10px; white-space: nowrap; letter-spacing: 0.01em; }
+  .pfnav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .pfnav-links::-webkit-scrollbar { display: none; }
+  .pfnav a.pfnav-link { color: #cbd5e1; text-decoration: none; padding: 7px 11px; border-radius: 6px; white-space: nowrap; }
+  .pfnav a.pfnav-link:hover { background: #1e293b; color: #fff; }
+  .pfnav a.pfnav-link[aria-current="page"] { background: #2563eb; color: #fff; }
+  .pfnav a:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+  .pfnav-sep { width: 1px; height: 18px; background: #334155; margin: 0 6px; flex: none; }
+  html { scroll-padding-top: 56px; }
+  body { margin-top: 56px !important; }
+  @media (max-width: 640px) { .pfnav-brand span { display: none; } .pfnav { padding: 0 8px; } }
+  @media print { .pfnav { display: none !important; } body { margin-top: 0 !important; } }
+</style>
+<!-- PORTFOLIO-NAV-STYLE:END -->
+</head>
+<body>
+<!-- PORTFOLIO-NAV:START -->
+<nav class="pfnav" aria-label="Portfolio navigation"><a class="pfnav-brand" href="index.html" title="Back to the portfolio home page">J. Honeycutt<span> · Engineering Calculators</span></a><div class="pfnav-links"><a class="pfnav-link" href="index.html">Home</a><span class="pfnav-sep" aria-hidden="true"></span><a class="pfnav-link" href="Evaporative_Cooling.html">Evaporative Cooling</a><a class="pfnav-link" href="Dehumidification.html">Dehumidifier</a><a class="pfnav-link" href="Duct_Network_Solver.html" aria-current="page">Duct Network</a><a class="pfnav-link" href="Shell%26Tube_HeatX.html">Shell &amp; Tube HX</a><a class="pfnav-link" href="Engineering_Curve_Fitter.html">Curve Fitter</a></div></nav>
+<!-- PORTFOLIO-NAV:END -->
+
+  <header>
+    <div>
+      <h1>Duct Network Pressure Solver</h1>
+      <p class="subtitle">Balances airflow and static pressure through a branched duct network and reports the fan static pressure required</p>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="btnExample">Load Example</button>
+      <button type="button" id="btnNew">New Blank</button>
+      <button type="button" id="btnImportCsv">Import CSV</button>
+      <button type="button" id="btnExportCsv">Export CSV</button>
+      <button type="button" id="btnLoadJson">Load JSON Project</button>
+      <button type="button" id="btnSaveJson">Save JSON Project</button>
+      <button type="button" id="btnPrint" class="primary">Export PDF / Print</button>
+    </div>
+  </header>
+  <input type="file" id="fileCsv" accept=".csv,text/csv" hidden />
+  <input type="file" id="fileJson" accept=".json,application/json" hidden />
+
+  <section class="controls" aria-label="System conditions">
+    <div class="control-group">
+      <label for="g_inlet">Inlet airflow (ACFM)</label>
+      <input type="text" inputmode="decimal" id="g_inlet" data-g="inlet" />
+      <span class="hint">Total flow entering START</span>
+    </div>
+    <div class="control-group">
+      <label for="g_temp">Air temperature (°F)</label>
+      <input type="text" inputmode="decimal" id="g_temp" data-g="temp" />
+      <span class="hint">&nbsp;</span>
+    </div>
+    <div class="control-group">
+      <label for="g_rh">Relative humidity (%)</label>
+      <input type="text" inputmode="decimal" id="g_rh" data-g="rh" />
+      <span class="hint">&nbsp;</span>
+    </div>
+    <div class="control-group">
+      <label for="g_elev">Elevation (ft)</label>
+      <input type="text" inputmode="decimal" id="g_elev" data-g="elev" />
+      <span class="hint">&nbsp;</span>
+    </div>
+    <div class="control-group">
+      <label for="g_rough">Duct roughness (ft)</label>
+      <input type="text" inputmode="decimal" id="g_rough" data-g="rough" />
+      <span class="hint">0.0005 = galvanized steel</span>
+    </div>
+    <div class="solve-group">
+      <div class="status-message" id="status" role="status"></div>
+      <button type="button" class="primary" id="btnSolve">Solve Network</button>
+    </div>
+  </section>
+
+  <section class="metrics" id="metrics" aria-live="polite">
+    <div class="metric">
+      <div class="m-label">Required fan static pressure</div>
+      <div class="m-value" id="mTotal">—</div>
+      <div class="m-sub" id="mTotalSub">Not solved yet</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Solver</div>
+      <div class="m-value" id="mStatus">—</div>
+      <div class="m-sub" id="mStatusSub">&nbsp;</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Network</div>
+      <div class="m-value" id="mNet">—</div>
+      <div class="m-sub" id="mNetSub">&nbsp;</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Highest-loss element</div>
+      <div class="m-value" id="mTop">—</div>
+      <div class="m-sub" id="mTopSub">&nbsp;</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div class="table-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="elements" class="active" id="tabElements">Elements</button>
+        <button type="button" role="tab" data-tab="results" id="tabResults">Element Results</button>
+        <button type="button" role="tab" data-tab="nodes" id="tabNodes">Node Pressures</button>
+        <button type="button" role="tab" data-tab="diagram" id="tabDiagram">Diagram</button>
+        <button type="button" role="tab" data-tab="warnings" id="tabWarnings">Notes &amp; Warnings</button>
+      </div>
+      <span class="badge none" id="resultBadge">Not solved</span>
+    </div>
+
+    <div class="print-summary" id="printSummary"></div>
+
+    <!-- Elements -->
+    <div class="tab-pane active" id="pane-elements">
+      <div class="pane-tools">
+        <input type="search" id="filter" placeholder="Filter by ID, type, node or description" aria-label="Filter elements" />
+        <button type="button" id="btnExpand">Expand all</button>
+        <button type="button" id="btnCollapse">Collapse all</button>
+        <span class="spacer"></span>
+        <span class="count" id="countLabel"></span>
+      </div>
+      <div id="problemBox"></div>
+      <div id="elList"></div>
+      <button type="button" class="add-row" id="btnAdd">+ Add an element</button>
+    </div>
+
+    <!-- Element results -->
+    <div class="tab-pane" id="pane-results">
+      <div class="pane-tools">
+        <span class="count" id="resCount"></span>
+        <span class="spacer"></span>
+        <button type="button" id="btnExportResults">Export results CSV</button>
+      </div>
+      <div id="resultsBody"></div>
+    </div>
+
+    <!-- Node pressures -->
+    <div class="tab-pane" id="pane-nodes">
+      <div class="pane-tools">
+        <span class="count">Static pressure relative to END (0 in. w.g.)</span>
+        <span class="spacer"></span>
+        <button type="button" id="btnExportNodes">Export nodes CSV</button>
+      </div>
+      <div id="nodesBody"></div>
+    </div>
+
+    <!-- Diagram -->
+    <div class="tab-pane" id="pane-diagram">
+      <div class="pane-tools">
+        <span class="seg" id="dgColor" role="group" aria-label="Colour by"><button type="button" data-c="loss" class="active">Colour: loss</button><button type="button" data-c="vel">Colour: velocity</button></span>
+        <label class="dg-sel">Labels <select id="dgLabels" aria-label="Labels"><option value="key" selected>Key IDs</option><option value="all">All IDs</option><option value="values">IDs + values</option><option value="none">None</option></select></label>
+        <span class="spacer"></span>
+        <span class="count" id="dgZoomLabel"></span>
+        <button type="button" id="dgZoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="dgZoomIn" aria-label="Zoom in">+</button>
+        <button type="button" id="dgFit">Fit</button>
+      </div>
+      <div class="dg-wrap"><div id="dgSvgHost"></div></div>
+      <div class="dg-legend" id="dgLegend"></div>
+      <div class="dg-tip" id="dgTip"></div>
+    </div>
+
+    <!-- Notes -->
+    <div class="tab-pane" id="pane-warnings">
+      <div id="warnBody"></div>
+      <div class="sub-title">How to use this tool</div>
+      <ul class="notes">
+        <li>Enter the inlet airflow and the air conditions (temperature, humidity, elevation, duct roughness) at the top of the page.</li>
+        <li>Describe the network one element per row on the Elements tab: a straight duct, a fixed-loss item (optionally releasing heat into the air), or a fitting. Each element has a From node and a To node, and the nodes define how the network connects.</li>
+        <li>The network must include a node named <code>START</code> and a node named <code>END</code>. Total airflow enters at START. END is the exit and is fixed at 0 in. w.g., so the pressure solved at START is the required fan static pressure.</li>
+        <li>Click <b>Solve Network</b>. If you change any input afterwards, the results are marked out of date until you solve again.</li>
+        <li>Row order is for readability only. Drag the handle (or use the arrow keys on it) to rearrange rows. Rows can be expanded, collapsed, filtered and deleted, and deletions can be undone.</li>
+        <li>Fields accept numbers or same-row expressions such as <code>=w_1*1</code>.</li>
+        <li>Wye and tee fittings (ED5-5, SR5-22, SR5-24) find their partner leg automatically from the nodes. The row shows which element was found.</li>
+        <li>Import and export the elements as CSV, or save and load the whole project (settings and elements) as JSON. The page also remembers your last session in this browser.</li>
+        <li>The Diagram tab draws the solved network left to right. Colour shows pressure loss or velocity, and line thickness shows airflow. Hover an element for its details and click it to open its row on the Elements tab.</li>
+      </ul>
+      <div class="sub-title">Assumptions</div>
+      <ul class="notes">
+        <li>Air is treated as incompressible at one elevation. The air entering START has the temperature and humidity you enter, and its density comes from those inputs.</li>
+        <li>Heat input: a Fixed K element can add power (kW or Btu/hr) to the air passing through it. All of it is sensible heat, so the humidity ratio stays constant. The air leaving that element is warmer, and its density falls with absolute temperature at constant pressure.</li>
+        <li>Mass flow is conserved at every node. Flows are reported as actual ACFM at each element's inlet air temperature, so the same mass flow has a higher volume flow and velocity downstream of a heater. Streams that meet at a node mix in proportion to their mass flow.</li>
+        <li>Each element's friction, fitting losses and velocity pressure use the air density and viscosity at that element's inlet temperature. A Fixed K loss uses the velocity pressure of the air entering it.</li>
+        <li>Heating air in a constant-area element accelerates it, which lowers static pressure by 2 × (velocity pressure of the entering air) × (T<sub>out</sub> / T<sub>in</sub> − 1), using absolute temperatures. That term is added to the element's loss, so it appears in the element's loss and in the fan static pressure. Buoyancy is not included.</li>
+        <li>Straight-duct friction uses Darcy-Weisbach with the Swamee-Jain friction factor and one roughness value for every duct. Round ducts (Height = 0, Width = diameter) and rectangular ducts both include friction loss.</li>
+        <li>Fitting losses come from published loss-coefficient tables, identified by the fitting code on each row. Inputs outside a table's published range are clipped to its limits, and each clip is listed above after solving.</li>
+        <li>Reynolds-number correction factors use Re ÷ 10⁴, matching the table headings.</li>
+        <li>Fixed-loss elements use loss = K × velocity pressure at the element's own width and height.</li>
+        <li>Pressures are static pressure in in. w.g. Flows are in ACFM. A negative loss is static pressure regain.</li>
+        <li>Velocity on the diagram and results is flow divided by the element's inlet cross-section. Fittings have no friction length, so their velocity is shown at the inlet section only.</li>
+      </ul>
+    </div>
+  </section>
+
+  <datalist id="nodeList"></datalist>
+  <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastAction" hidden></button></div>
+
+  <script>
+"use strict";
+// ======================================================================
+// Physics + solver. Ported from hvac_physics/*.py and duct_solver.py
+// ======================================================================
+const G_C = 32.174;           // lbm·ft/(lbf·s²)
+const PSF_TO_INWG = 0.1922;   // psf -> in. w.g. (value used in the original script)
+const START_NODE = "START";
+const END_NODE = "END";
+
+// Developer switches. Defaults give the behaviour of the app.
+const OPT = {
+  legacyRoundDuct: false,  // true reproduces the original script (round ducts = zero loss)
+  reScale: 1e-4            // Reynolds-correction tables are in units of 10^4, so Re is scaled by 1e-4 before lookup
+};
+
+class ModelError extends Error {
+  constructor(message, elementId) { super(message); this.elementId = elementId || null; }
+}
+
+// ---------- warnings (clip notices) ----------
+let WARN_SINK = null;
+function warn(el, code, param, message) {
+  if (!WARN_SINK) return;
+  const key = el.element_id + "|" + code + "|" + param;
+  if (WARN_SINK.some(w => w.key === key)) return;
+  WARN_SINK.push({ key, element: el.element_id, code, message });
+}
+function clipRatio(val, lo, hi, name, el, code) {
+  if (val > hi) {
+    warn(el, code, name, `${name} of ${val.toFixed(3)} exceeded the table maximum of ${hi}; clipped to ${hi}.`);
+    return hi;
+  } else if (val < lo && val > 0) {
+    warn(el, code, name, `${name} of ${val.toFixed(3)} is below the table minimum of ${lo}; clipped to ${lo}.`);
+    return lo;
+  }
+  return val;
+}
+
+// ---------- numerics ----------
+function solveLinear(A, b) {
+  const n = b.length;
+  const M = A.map((row, i) => row.slice().concat([b[i]]));
+  for (let c = 0; c < n; c++) {
+    let p = c, best = Math.abs(M[c][c]);
+    for (let r = c + 1; r < n; r++) { const v = Math.abs(M[r][c]); if (v > best) { best = v; p = r; } }
+    if (!(best > 1e-300)) return null;
+    if (p !== c) { const t = M[p]; M[p] = M[c]; M[c] = t; }
+    const piv = M[c][c];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r][c] / piv;
+      if (f === 0) continue;
+      const Mr = M[r], Mc = M[c];
+      for (let k = c; k <= n; k++) Mr[k] -= f * Mc[k];
+    }
+  }
+  const x = new Array(n);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = M[r][n];
+    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
+    x[r] = s / M[r][r];
+  }
+  return x;
+}
+
+// np.interp (clamps at the ends)
+function interp1(x, xs, ys) {
+  const n = xs.length;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  let i = 1;
+  while (xs[i] < x) i++;
+  const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  return ys[i - 1] + t * (ys[i] - ys[i - 1]);
+}
+
+// scipy RegularGridInterpolator(method="linear", fill_value=None): extrapolates linearly
+function cellIndex(grid, v) {
+  const n = grid.length;
+  let i = 0;
+  while (i < n - 2 && v >= grid[i + 1]) i++;
+  return i;
+}
+function grid2d(xs, ys, M, x, y) {
+  const i = cellIndex(xs, x), j = cellIndex(ys, y);
+  const tx = (x - xs[i]) / (xs[i + 1] - xs[i]);
+  const ty = (y - ys[j]) / (ys[j + 1] - ys[j]);
+  return (1 - tx) * (1 - ty) * M[i][j] + tx * (1 - ty) * M[i + 1][j] +
+         (1 - tx) * ty * M[i][j + 1] + tx * ty * M[i + 1][j + 1];
+}
+
+// scipy.interpolate.Rbf(function='multiquadric') with default epsilon and smooth = 0
+function makeRbf(pts, d) {
+  const N = pts.length;
+  const edges = [0, 1].map(k => {
+    const v = pts.map(p => p[k]);
+    return Math.max(...v) - Math.min(...v);
+  }).filter(e => e !== 0);
+  const eps = Math.pow(edges.reduce((a, b) => a * b, 1) / N, 1 / edges.length);
+  const h = r => Math.sqrt((r / eps) * (r / eps) + 1);
+  const A = pts.map(p => pts.map(q => h(Math.hypot(p[0] - q[0], p[1] - q[1]))));
+  const nodes = solveLinear(A, d);
+  return (x, y) => {
+    let s = 0;
+    for (let i = 0; i < N; i++) s += h(Math.hypot(x - pts[i][0], y - pts[i][1])) * nodes[i];
+    return s;
+  };
+}
+
+// ---------- air + fluid properties ----------
+function pSatInHg(tempF) {
+  const tc = (tempF - 32) * 5 / 9;
+  const pSatPa = 610.78 * Math.pow(10, (7.5 * tc) / (tc + 237.3));
+  return pSatPa * 0.0002953;
+}
+function airDensity(tempF, rhPct, elevFt) {
+  const P = 29.921 * Math.pow(1 - 6.8756e-6 * elevFt, 5.25588);
+  const pSat = pSatInHg(tempF);
+  const Pv = pSat * (rhPct / 100);
+  const Pd = P - Pv;
+  const TR = tempF + 459.67;
+  return Pd / (0.7543 * TR) + Pv / (1.212 * TR);
+}
+// Specific heat of moist air per lb of moist air (Btu/lb-F), from the humidity ratio of the entering air
+function airCp(tempF, rhPct, elevFt) {
+  const P = 29.921 * Math.pow(1 - 6.8756e-6 * elevFt, 5.25588);
+  const Pv = pSatInHg(tempF) * (rhPct / 100);
+  const W = 0.62198 * Pv / (P - Pv);
+  return (0.240 + 0.444 * W) / (1 + W);
+}
+const KW_TO_BTUH = 3412.142;
+function airViscosity(tempF) {
+  const TR = tempF + 459.67;
+  const mu0 = 3.62e-7 * 32.174, T0 = 518.7, S = 203.4;
+  return mu0 * Math.pow(TR / T0, 1.5) * ((T0 + S) / (TR + S));
+}
+function reynolds(rho, v, d, mu) { return (rho * v * d) / mu; }
+function darcyF(re, roughFt, dFt) {
+  if (re < 2300) return 64 / re;
+  const t1 = roughFt / (3.7 * dFt);
+  const t2 = 5.74 / Math.pow(re, 0.9);
+  const l = Math.log10(t1 + t2);
+  return 0.25 / (l * l);
+}
+function rectProps(a, b) {
+  const a_ = a / 12, b_ = b / 12;
+  return { area: a_ * b_, dh: (2 * a_ * b_) / (a_ + b_) };
+}
+function roundProps(d) {
+  const d_ = d / 12;
+  return { area: Math.PI * d_ * d_ / 4, dh: d_ };
+}
+function vpPsf(rho, v) { return (rho * v * v) / (2 * G_C); }
+const isClose = (a, b) => Math.abs(a - b) <= 1e-8 + 1e-5 * Math.abs(b);
+
+// ---------- straight duct and fixed-K element ----------
+function ductLoss(el) {
+  const w = el.w_1, h = el.h_1, l = el.l_1, q = el.flow_abs;
+  if (w <= 0.01 || l <= 0 || q <= 0.01) return 0;
+  let g;
+  if (h <= 0.01) {
+    if (OPT.legacyRoundDuct) return 0;
+    g = roundProps(w);                 // h = 0 means round, w = diameter
+  } else {
+    g = rectProps(w, h);
+  }
+  if (!(g.area > 0) || !(g.dh > 0)) return 0;
+  const v = (q / 60) / g.area;
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const mu = airViscosity(el.temp_f);
+  const re = reynolds(rho, v, g.dh, mu);
+  const f = darcyF(re, el.roughness_ft, g.dh);
+  const dp = f * (l / g.dh) * vpPsf(rho, v);
+  return dp * PSF_TO_INWG;
+}
+function staticLoss(el) {
+  const g = el.h_1 <= 0.01 ? roundProps(el.w_1) : rectProps(el.w_1, el.h_1);
+  const v = (el.flow_abs / 60) / g.area;
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const vp = vpPsf(rho, v);
+  let loss = el.k_1 * vp;
+  // Heat added in a constant-area section accelerates the air: static pressure falls by
+  // (rho_out*V_out^2 - rho_in*V_in^2)/g_c = 2 * VP_in * (T_out/T_in - 1)
+  if (el.heat_btuh > 0 && el.t_in !== undefined) loss += 2 * vp * ((el.t_out + 459.67) / (el.t_in + 459.67) - 1);
+  return loss * PSF_TO_INWG;
+}
+
+// ---------- partner lookups (as in fittings/__init__.py) ----------
+// Flow of a neighbouring element expressed at this element's air temperature (same value when no heat is added anywhere)
+function flowAt(c, el) { return (c.tR && el.tR) ? c.flow_abs * el.tR / c.tR : c.flow_abs; }
+function connectedProps(el, net) {
+  const t = el.element_type.toUpperCase();
+  let c = null;
+  if (t.startsWith("S")) c = net.find(e => e.element_id !== el.element_id && e.f_node === el.f_node);
+  else if (t.startsWith("E")) c = net.find(e => e.element_id !== el.element_id && e.t_node === el.t_node);
+  if (c) return { w: c.w_2, h: c.h_2, flow: flowAt(c, el), found: true };
+  return { w: 0, h: 0, flow: 0, found: false };
+}
+
+// ---------- CD3-2: round segmented elbow ----------
+const CD32_NO = [3, 4, 5];
+const CD32_RD = [0.75, 1.00, 1.50, 2.00];
+const CD32_C = [
+  [0.54, 0.42, 0.34, 0.33],
+  [0.50, 0.37, 0.27, 0.24],
+  [0.46, 0.33, 0.24, 0.19]
+];
+const ELBOW_ANG = [0, 20, 30, 45, 60, 75, 90, 110, 130, 150, 180];
+const ELBOW_K = [0, 0.31, 0.45, 0.60, 0.78, 0.90, 1.00, 1.13, 1.20, 1.28, 1.40];
+function cd3_2(el) {
+  const area = Math.PI * el.w_1 * el.w_1 / 4 / 144;
+  const v = (el.flow_abs / 60) / area;
+  const rd = clipRatio(el.r_1 / el.w_1, 0.75, 2.00, "Radius-to-diameter ratio (R/D)", el, "CD3-2");
+  const ang = clipRatio(el.ang, 0, 180, "Angle (degrees)", el, "CD3-2");
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const K = interp1(ang, ELBOW_ANG, ELBOW_K);
+  const c = grid2d(CD32_NO, CD32_RD, CD32_C, el.no_, rd) * K;
+  return c * vpPsf(rho, v) * PSF_TO_INWG;
+}
+
+// ---------- CD3-3: round mitered elbow ----------
+const CD33_ANG = [20, 30, 45, 60, 75, 90];
+const CD33_C = [0.08, 0.16, 0.34, 0.55, 0.81, 1.20];
+const RE_TAB = [1, 2, 3, 4, 6, 8, 10, 14];
+const RE_K = [1.40, 1.26, 1.19, 1.14, 1.09, 1.06, 1.04, 1.00];
+function cd3_3(el) {
+  const area = Math.PI * el.w_1 * el.w_1 / 4 / 144;
+  const v = (el.flow_abs / 60) / area;
+  const ang = clipRatio(el.ang, 20, 90, "Angle (degrees)", el, "CD3-3");
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const mu = airViscosity(el.temp_f);
+  const Re = reynolds(rho, v, el.w_1 / 12, mu) * OPT.reScale;   // diameter in feet
+  const K = interp1(Re, RE_TAB, RE_K);
+  const c = interp1(ang, CD33_ANG, CD33_C) * K;
+  return c * vpPsf(rho, v) * PSF_TO_INWG;
+}
+
+// ---------- CR3-5: rectangular radius elbow ----------
+const HW = [0.25, 0.50, 0.75, 1.00, 1.50, 2.00, 3.00, 4.00, 5.00, 6.00, 8.00];
+const CR35_RW = [0.50, 0.75, 1.00, 1.50, 2.00];
+const CR35_C = [
+  [1.30, 1.30, 1.20, 1.20, 1.10, 1.00, 1.00, 1.10, 1.10, 1.20, 1.20],
+  [0.57, 0.52, 0.48, 0.44, 0.40, 0.39, 0.39, 0.40, 0.42, 0.43, 0.44],
+  [0.27, 0.25, 0.23, 0.21, 0.19, 0.18, 0.18, 0.19, 0.20, 0.21, 0.21],
+  [0.22, 0.20, 0.19, 0.17, 0.15, 0.14, 0.14, 0.15, 0.16, 0.17, 0.17],
+  [0.20, 0.18, 0.16, 0.15, 0.14, 0.13, 0.13, 0.14, 0.14, 0.15, 0.15]
+];
+const CR35_RE = [1, 2, 3, 4, 6, 8, 10, 14, 20];
+const CR35_K50 = [1.40, 1.26, 1.19, 1.14, 1.09, 1.06, 1.04, 1.00, 1.00];
+const CR35_K75 = [2.00, 1.77, 1.64, 1.56, 1.46, 1.38, 1.30, 1.15, 1.00];
+function cr3_5(el) {
+  const area = (el.w_1 * el.h_1) / 144;
+  const v = (el.flow_abs / 60) / area;
+  const hw = clipRatio(el.h_1 / el.w_1, 0.25, 8, "Height-to-width ratio (H/W)", el, "CR3-5");
+  const rw = clipRatio(el.r_1 / el.w_1, 0.50, 2.00, "Radius-to-width ratio (R/W)", el, "CR3-5");
+  const ang = clipRatio(el.ang, 0, 180, "Angle (degrees)", el, "CR3-5");
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const mu = airViscosity(el.temp_f);
+  const dh = rectProps(el.w_1, el.h_1).dh;
+  const Re = reynolds(rho, v, dh, mu) * OPT.reScale;
+  let K;
+  if (rw === 0.50 && ang === 90) K = interp1(Re, CR35_RE, CR35_K50);
+  else if (rw <= 2.0 && rw >= 0.75) K = interp1(Re, CR35_RE, CR35_K75) * interp1(ang, ELBOW_ANG, ELBOW_K);
+  else throw new ModelError(`Radius-to-width ratio (R/W) of ${rw.toFixed(3)} with angle ${ang} is not supported by the Reynolds/angle correction tables (use R/W = 0.50 at 90° or R/W between 0.75 and 2.00).`, el.element_id);
+  const c = grid2d(CR35_RW, HW, CR35_C, rw, hw) * K;
+  return c * vpPsf(rho, v) * PSF_TO_INWG;
+}
+
+// ---------- CR3-6: rectangular mitered elbow ----------
+const CR36_ANG = [20, 30, 45, 60, 75, 90];
+const CR36_C = [
+  [0.08, 0.08, 0.08, 0.07, 0.07, 0.07, 0.06, 0.06, 0.05, 0.05, 0.05],
+  [0.18, 0.17, 0.17, 0.16, 0.15, 0.15, 0.13, 0.13, 0.12, 0.12, 0.11],
+  [0.38, 0.37, 0.36, 0.34, 0.33, 0.31, 0.28, 0.27, 0.26, 0.25, 0.24],
+  [0.60, 0.59, 0.57, 0.55, 0.52, 0.49, 0.46, 0.43, 0.41, 0.39, 0.38],
+  [0.89, 0.87, 0.84, 0.81, 0.77, 0.73, 0.67, 0.63, 0.61, 0.58, 0.57],
+  [1.30, 1.30, 1.20, 1.20, 1.10, 1.10, 0.98, 0.92, 0.89, 0.85, 0.83]
+];
+function cr3_6(el) {
+  const area = (el.w_1 * el.h_1) / 144;
+  const v = (el.flow_abs / 60) / area;
+  const hw = clipRatio(el.h_1 / el.w_1, 0.25, 8, "Height-to-width ratio (H/W)", el, "CR3-6");
+  const ang = clipRatio(el.ang, 20, 90, "Angle (degrees)", el, "CR3-6");
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const mu = airViscosity(el.temp_f);
+  const dh = rectProps(el.w_1, el.h_1).dh;
+  const Re = reynolds(rho, v, dh, mu) * OPT.reScale;
+  const K = interp1(Re, RE_TAB, RE_K);
+  const c = grid2d(CR36_ANG, HW, CR36_C, ang, hw) * K;
+  return c * vpPsf(rho, v) * PSF_TO_INWG;
+}
+
+// ---------- CR3-8: constant coefficient ----------
+function cr3_8(el) {
+  const area = (el.w_1 / 12) * (el.h_1 / 12);
+  const v = (el.flow_abs / 60) / area;
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  return 0.12 * vpPsf(rho, v) * PSF_TO_INWG;   // design number 1
+}
+
+// ---------- CR3-10: rectangular transition ----------
+const CR310_H0W0 = [0.25, 1.00, 4.00, 9999];
+const CR310_W1W0 = [0.60, 0.80, 1.20, 1.40, 1.60, 2.00];
+const CR310_C = [
+  [1.80, 1.40, 1.10, 1.10, 1.10, 1.10],
+  [1.70, 1.40, 1.00, 0.95, 0.90, 0.84],
+  [1.50, 1.40, 0.81, 0.76, 0.72, 0.66],
+  [1.50, 1.00, 0.69, 0.63, 0.60, 0.55]
+];
+function cr3_10(el) {
+  const area0 = (el.w_1 * el.h_1) / 144;
+  const v0 = (el.flow_abs / 60) / area0;
+  const h0w0 = clipRatio(el.h_1 / el.w_1, 0.25, 9999, "Height-to-width ratio (H0/W0)", el, "CR3-10");
+  const w1w0 = clipRatio(el.w_2 / el.w_1, 0.60, 2.00, "Width ratio (W1/W0)", el, "CR3-10");
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  const mu = airViscosity(el.temp_f);
+  const dh = rectProps(el.w_1, el.h_1).dh;
+  const Re = reynolds(rho, v0, dh, mu) * OPT.reScale;
+  const K = interp1(Re, RE_TAB, RE_K);
+  const c = grid2d(CR310_H0W0, CR310_W1W0, CR310_C, h0w0, w1w0) * K;
+  return c * vpPsf(rho, v0) * PSF_TO_INWG;
+}
+
+// ---------- ED5-5: round converging junction ----------
+function ed5_5(el, net) {
+  const aC = roundProps(el.w_1).area;
+  const conn = connectedProps(el, net);
+  let aS, aB, cfmB, cfmS;
+  if (el.ang === 0) {
+    aS = roundProps(el.w_2).area; aB = roundProps(conn.w).area;
+    cfmB = conn.flow; cfmS = el.flow_abs;
+  } else {
+    aS = roundProps(conn.w).area; aB = roundProps(el.w_2).area;
+    cfmB = el.flow_abs; cfmS = conn.flow;
+  }
+  const cfmC = cfmS + cfmB;
+  const asAc = aS / aC, abAc = aB / aC;
+  const rawQ = cfmB / cfmS;
+  const vC = (cfmC / 60) / aC;
+  const qbqs = clipRatio(rawQ, 0.2, 2.0, "Inlet flow ratio", el, "ED5-5");
+  const cos45 = Math.cos(45 * Math.PI / 180);
+  let c;
+  if (el.ang > 0) {
+    const Arl = abAc * (abAc + asAc);
+    const beta3 = Arl <= 0.36 ? -2.15 * Arl + 0.838 : -0.118 * Arl + 0.10;
+    const sharp = 80;
+    const beta2 = -0.03 + (0.55 - (-0.03)) / (1 + Math.exp(sharp * (asAc - 0.55)));
+    const deltaCB = beta3 * (asAc) / (abAc) * (qbqs) + beta2;
+    const CBt = 1.0 + Math.pow(1 / abAc * (1 / (1 + 1 / qbqs)), 2)
+      - 2 / asAc * Math.pow(1 / (qbqs + 1), 2)
+      - 2 / abAc * Math.pow(1 / (1 + 1 / qbqs), 2) * cos45;
+    c = CBt + deltaCB;
+  } else if (el.ang === 0) {
+    const CMt = 1.0 + Math.pow(1 / asAc * (1 / (qbqs + 1)), 2)
+      - 2 / asAc * Math.pow(1 / (qbqs + 1), 2)
+      - 2 / abAc * Math.pow(1 / (1 + 1 / qbqs), 2) * cos45;
+    const deltaCM = 0.096 * CMt * CMt - 0.41 * asAc + 0.109;
+    c = CMt + deltaCM;
+  } else {
+    throw new ModelError("Angle must be 0 (straight leg) or greater than 0 (branch leg).", el.element_id);
+  }
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  return c * vpPsf(rho, vC) * PSF_TO_INWG;
+}
+
+// ---------- SR5-22: rectangular tee, 90° branch (Idelchik 7-26 fits) ----------
+const SR522_BRANCH = [
+  [1.00, 0.25, 7.5893, -2.8554, 0.7650],
+  [0.75, 0.25, 8.4957, -2.7290, 0.5464],
+  [1.00, 0.50, 3.4286, -2.4429, 0.8300],
+  [0.75, 0.50, 3.5952, -2.7738, 0.8214],
+  [0.50, 0.50, 3.0390, -1.6456, 0.5838],
+  [1.00, 1.00, 1.2392, -1.6342, 0.8269],
+  [0.75, 1.00, 1.1071, -1.6893, 0.9061],
+  [0.50, 1.00, 1.6071, -2.3107, 0.9864]
+];
+const SR522_MAIN = [
+  [1.00, 0.25, -1.1616, 2.4103, -0.7532, 0.0388],
+  [0.75, 0.25, -0.9207, 2.5886, -1.4196, 0.1970],
+  [1.00, 0.50, -0.8217, 1.9126, -0.6778, 0.0130],
+  [0.75, 0.50, 0.1347, 1.1335, -0.8404, 0.1087],
+  [0.50, 0.50, -0.0486, 2.8362, -3.2957, 1.0113],
+  [1.00, 1.00, -1.1305, 2.4697, -0.9406, 0.0513],
+  [0.75, 1.00, -0.5070, 2.0624, -1.3382, 0.2040],
+  [0.50, 1.00, -1.3287, 4.1498, -3.4954, 0.9393]
+];
+let SR522_RBF = null;
+function sr522Rbf() {
+  if (SR522_RBF) return SR522_RBF;
+  const pb = SR522_BRANCH.map(r => [r[0], r[1]]);
+  const pm = SR522_MAIN.map(r => [r[0], r[1]]);
+  SR522_RBF = {
+    branch: [2, 3, 4].map(k => makeRbf(pb, SR522_BRANCH.map(r => r[k]))),
+    main: [2, 3, 4, 5].map(k => makeRbf(pm, SR522_MAIN.map(r => r[k])))
+  };
+  return SR522_RBF;
+}
+function sr5_22(el, net) {
+  const conn = connectedProps(el, net);
+  const path = el.ang > 0 ? "branch" : "main";
+  let wSt, wB, wS, flowB, flowSt;
+  if (path === "branch") {
+    wSt = el.w_1; wB = el.w_2; wS = conn.w;
+    flowB = el.flow_abs; flowSt = el.flow_abs + conn.flow;
+  } else {
+    wSt = el.w_1; wS = el.w_2; wB = conn.w;
+    flowB = conn.flow; flowSt = conn.flow + el.flow_abs;
+  }
+  const rawX1 = flowSt > 0 ? flowB / flowSt : 0;
+  const rawX2 = wSt > 0 ? wS / wSt : 0;
+  const rawX3 = wSt > 0 ? wB / wSt : 0;
+  const areaC = (wSt * el.h_1) / 144;
+  const vC = (flowSt / 60) / areaC;
+  if (path === "branch" && el.ang !== 90) {
+    throw new ModelError(`SR5-22 branch angle must be 90° (received ${el.ang}°).`, el.element_id);
+  }
+  const x1 = clipRatio(rawX1, 0.1, 0.9, "Flow ratio (Qb/Qst)", el, "SR5-22");
+  const x2 = clipRatio(rawX2, 0.5, 1.0, "Straight area ratio (Fs/Fst)", el, "SR5-22");
+  const x3 = clipRatio(rawX3, 0.25, 1.0, "Branch area ratio (Fb/Fst)", el, "SR5-22");
+  const rbf = sr522Rbf();
+  let c;
+  if (path === "branch") {
+    let coef = null;
+    for (const r of SR522_BRANCH) if (isClose(x2, r[0]) && isClose(x3, r[1])) { coef = [r[2], r[3], r[4]]; break; }
+    if (!coef) coef = rbf.branch.map(f => f(x2, x3));
+    c = coef[0] * x1 * x1 + coef[1] * x1 + coef[2];
+  } else {
+    let coef = null;
+    for (const r of SR522_MAIN) if (isClose(x2, r[0]) && isClose(x3, r[1])) { coef = [r[2], r[3], r[4], r[5]]; break; }
+    if (!coef) coef = rbf.main.map(f => f(x2, x3));
+    c = coef[0] * x1 * x1 * x1 + coef[1] * x1 * x1 + coef[2] * x1 + coef[3];
+  }
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  return c * vpPsf(rho, vC) * PSF_TO_INWG;
+}
+
+// ---------- SR5-24: rectangular wye, 15° to 90° branch ----------
+const SR524_VB = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
+const SR524_BRANCH = {
+  15: [0.81, 0.65, 0.51, 0.38, 0.28, 0.20, 0.11, 0.06, 0.14, 0.30, 0.51, 0.76, 1.00],
+  30: [0.84, 0.69, 0.56, 0.44, 0.34, 0.26, 0.19, 0.15, 0.15, 0.30, 0.51, 0.76, 1.00],
+  45: [0.87, 0.74, 0.63, 0.54, 0.45, 0.38, 0.29, 0.24, 0.23, 0.30, 0.51, 0.76, 1.00],
+  60: [0.90, 0.82, 0.79, 0.66, 0.59, 0.53, 0.43, 0.36, 0.33, 0.39, 0.51, 0.76, 1.00],
+  90: [1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00]
+};
+const SR524_VM = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
+const SR524_AS = [0.4, 0.5, 0.6, 0.7, 0.8];
+const SR524_M90 = [
+  [1.00, 1.00, 1.00, 1.00, 1.00], [0.81, 0.81, 0.81, 0.81, 0.81], [0.64, 0.64, 0.64, 0.64, 0.64],
+  [0.50, 0.52, 0.52, 0.50, 0.50], [0.36, 0.40, 0.38, 0.37, 0.36], [0.25, 0.30, 0.28, 0.27, 0.25],
+  [0.16, 0.23, 0.20, 0.18, 0.16], [0.04, 0.17, 0.10, 0.07, 0.04], [0.00, 0.20, 0.10, 0.05, 0.00],
+  [0.07, 0.36, 0.21, 0.14, 0.07], [0.39, 0.79, 0.59, 0.39, 0.39], [0.90, 1.40, 1.20, 1.20, 1.20],
+  [1.80, 2.40, 2.40, 2.40, 2.40], [3.20, 4.00, 4.00, 4.00, 4.00]
+];
+const SR524_M1560 = [1.0, 0.81, 0.64, 0.50, 0.36, 0.25, 0.16, 0.04, 0.0, 0.07, 0.39, 0.90, 1.8, 3.2];
+function sr524Upstream(el, net) {
+  return net.find(e => e.element_id !== el.element_id && e.t_node === el.f_node) || null;
+}
+function sr5_24(el, net) {
+  const areaC = (el.w_1 * el.h_1) / 144;
+  const areaT = (el.w_2 * el.h_2) / 144;
+  let areaRatio = areaT / areaC;
+  const conn = sr524Upstream(el, net);
+  if (!conn) throw new ModelError("SR5-24 needs an upstream element that ends at this element's From node.", el.element_id);
+  const vC = (flowAt(conn, el) / 60) / areaC;
+  const vT = (el.flow_abs / 60) / areaT;
+  const rawV = vC > 0 ? vT / vC : 0;
+  const path = el.ang > 0 ? "branch" : "main";
+  let c;
+  if (path === "branch") {
+    const row = SR524_BRANCH[el.ang];
+    if (!row) throw new ModelError(`SR5-24 branch angle ${el.ang}° must be 15, 30, 45, 60 or 90.`, el.element_id);
+    const vr = clipRatio(rawV, 0.1, 2.0, "Velocity ratio (Vb/Vc)", el, "SR5-24");
+    c = interp1(vr, SR524_VB, row);
+  } else {
+    let ba = conn.ang;
+    if (ba === 0) ba = 90;
+    const vr = clipRatio(rawV, 0.0, 2.0, "Velocity ratio (Vs/Vc)", el, "SR5-24");
+    if (ba === 90) {
+      if ((areaRatio >= 0.8 && rawV > 1.2) || (areaRatio >= 0.7 && rawV > 1.4) || (areaRatio >= 0.6 && rawV > 1.6)) {
+        warn(el, "SR5-24", "zone", `Area ratio ${areaRatio.toFixed(2)} and velocity ratio ${rawV.toFixed(2)} fall in a region the chart cannot resolve; placeholder values were used.`);
+      }
+      areaRatio = Math.min(Math.max(areaRatio, 0.4), 0.8);
+      c = grid2d(SR524_VM, SR524_AS, SR524_M90, vr, areaRatio);
+    } else if ([15, 30, 45, 60].includes(ba)) {
+      c = interp1(vr, SR524_VM, SR524_M1560);
+    } else {
+      throw new ModelError(`Unsupported branch angle ${ba}° for the main leg.`, el.element_id);
+    }
+  }
+  const rho = airDensity(el.temp_f, el.rh_pct, el.elevation_ft);
+  return c * vpPsf(rho, vC) * PSF_TO_INWG;
+}
+
+// ======================================================================
+// Element type catalogue (drives validation and the editor's fields)
+// ======================================================================
+const FLD = {
+  w_1: (label, unit, hint) => ({ k: "w_1", label, unit: unit || "in", hint }),
+  h_1: (label, unit, hint) => ({ k: "h_1", label, unit: unit || "in", hint }),
+  w_2: (label, unit, hint) => ({ k: "w_2", label, unit: unit || "in", hint }),
+  h_2: (label, unit, hint) => ({ k: "h_2", label, unit: unit || "in", hint }),
+  ang: (label, hint) => ({ k: "ang", label, unit: "°", hint }),
+  r_1: (label, hint) => ({ k: "r_1", label, unit: "in", hint }),
+  no_: (label, hint) => ({ k: "no_", label, unit: "", hint }),
+  l_1: (label, hint) => ({ k: "l_1", label, unit: "ft", hint }),
+  k_1: (label, hint) => ({ k: "k_1", label, unit: "", hint }),
+  q_1: (label, hint) => ({ k: "q_1", label, unit: "", hint }),
+  q_u: (label) => ({ k: "q_u", label, unit: "", select: ["kW", "Btu/hr"] })
+};
+
+const TYPE_DEFS = {
+  DUCT: {
+    code: "Duct", label: "Straight duct", run: ductLoss,
+    fields: [FLD.w_1("Width or diameter"), FLD.h_1("Height", "in", "0 = round duct"), FLD.l_1("Length")],
+    rules: { w_1: ">0", h_1: ">=0", l_1: ">=0" }
+  },
+  STATIC: {
+    code: "Fixed K", label: "Fixed K loss, optional heat input", run: staticLoss,
+    fields: [FLD.w_1("Width or diameter"), FLD.h_1("Height", "in", "0 = round"), FLD.k_1("Loss coefficient K", "Multiplies the velocity pressure of the air entering this element"),
+      FLD.q_1("Heat added to air", "Power released into the air stream. 0 = none. Heats the air leaving this element."), FLD.q_u("Heat units")],
+    rules: { w_1: ">0", h_1: ">=0", k_1: ">=0", q_1: ">=0" }
+  },
+  CD3_2: {
+    code: "CD3-2", label: "CD3-2 · Round elbow, segmented", run: cd3_2,
+    fields: [FLD.w_1("Diameter"), FLD.ang("Angle", "0–180"), FLD.r_1("Centerline radius", "R/D table range 0.75–2.00. Can be an expression, e.g. =w_1*1"), FLD.no_("Number of pieces", "3, 4 or 5")],
+    rules: { w_1: ">0", ang: ">=0", r_1: ">0", no_: ">0" }
+  },
+  CD3_3: {
+    code: "CD3-3", label: "CD3-3 · Round elbow, mitered", run: cd3_3,
+    fields: [FLD.w_1("Diameter"), FLD.ang("Angle", "Table range 20–90")],
+    rules: { w_1: ">0", ang: ">0" }
+  },
+  CR3_5: {
+    code: "CR3-5", label: "CR3-5 · Rectangular elbow, radius", run: cr3_5,
+    fields: [FLD.w_1("Width"), FLD.h_1("Height"), FLD.ang("Angle", "0–180"), FLD.r_1("Centerline radius", "R/W 0.50 (at 90°) or 0.75–2.00")],
+    rules: { w_1: ">0", h_1: ">0", ang: ">0", r_1: ">0" }
+  },
+  CR3_6: {
+    code: "CR3-6", label: "CR3-6 · Rectangular elbow, mitered", run: cr3_6,
+    fields: [FLD.w_1("Width"), FLD.h_1("Height"), FLD.ang("Angle", "Table range 20–90")],
+    rules: { w_1: ">0", h_1: ">0", ang: ">0" }
+  },
+  CR3_8: {
+    code: "CR3-8", label: "CR3-8 · Rectangular fitting (C = 0.12)", run: cr3_8,
+    fields: [FLD.w_1("Width"), FLD.h_1("Height")],
+    rules: { w_1: ">0", h_1: ">0" }
+  },
+  CR3_10: {
+    code: "CR3-10", label: "CR3-10 · Rectangular transition", run: cr3_10,
+    fields: [FLD.w_1("Inlet width"), FLD.h_1("Inlet height"), FLD.w_2("Outlet width", "in", "W2/W1 table range 0.60–2.00"), FLD.h_2("Outlet height")],
+    rules: { w_1: ">0", h_1: ">0", w_2: ">0" }
+  },
+  ED5_5: {
+    code: "ED5-5", label: "ED5-5 · Round converging junction (return)", run: ed5_5,
+    fields: [FLD.w_1("Common diameter", "in", "Downstream (combined) duct"), FLD.w_2("This leg's diameter"), FLD.ang("Angle", "0 = straight leg, above 0 = branch leg")],
+    rules: { w_1: ">0", w_2: ">0", ang: ">=0" },
+    partner: (el, all) => all.find(e => e !== el && e.t_node === el.t_node) || null,
+    partnerText: "Partner: the other element that ends at the same To node"
+  },
+  SR5_22: {
+    code: "SR5-22", label: "SR5-22 · Rectangular tee, 90° branch (supply)", run: sr5_22,
+    fields: [FLD.ang("Leg", "0 = straight leg, 90 = branch leg"), FLD.w_1("Common width", "in", "Upstream duct"), FLD.h_1("Common height"), FLD.w_2("This leg's width"), FLD.h_2("This leg's height")],
+    rules: { w_1: ">0", h_1: ">0", w_2: ">0", ang: ">=0" },
+    partner: (el, all) => all.find(e => e !== el && e.f_node === el.f_node) || null,
+    partnerText: "Partner: the other element that starts at the same From node"
+  },
+  SR5_24: {
+    code: "SR5-24", label: "SR5-24 · Rectangular wye, 15°–90° branch (supply)", run: sr5_24,
+    fields: [FLD.ang("Leg", "0 = straight leg, or branch angle 15, 30, 45, 60, 90"), FLD.w_1("Common width"), FLD.h_1("Common height"), FLD.w_2("This leg's width"), FLD.h_2("This leg's height")],
+    rules: { w_1: ">0", h_1: ">0", w_2: ">0", h_2: ">0", ang: ">=0" },
+    partner: (el, all) => all.find(e => e !== el && e.t_node === el.f_node) || null,
+    partnerText: "Needs the upstream element that ends at this From node"
+  }
+};
+const NUM_KEYS = ["w_1", "h_1", "w_2", "h_2", "ang", "r_1", "no_", "l_1", "k_1", "q_1"];
+
+function normalizeType(t) { return String(t || "").trim().toUpperCase().replace(/-/g, "_"); }
+
+// ---------- field values (numbers or "=expressions" using same-row fields) ----------
+function resolveFields(raw) {
+  const out = {}, errors = [];
+  const cache = {};
+  function value(key, depth) {
+    if (key in cache) return cache[key];
+    const s = String(raw[key] == null ? "" : raw[key]).trim();
+    let v;
+    if (s === "") v = 0;
+    else if (s[0] === "=") {
+      if (depth > 6) { errors.push(`${key}: expression refers to itself`); return (cache[key] = NaN); }
+      const expr = s.slice(1).replace(/[A-Za-z_][A-Za-z_0-9]*/g, id => {
+        if (NUM_KEYS.includes(id)) return "(" + value(id, depth + 1) + ")";
+        return "@";
+      });
+      if (!/^[0-9eE+\-*/().\s]+$/.test(expr)) { errors.push(`${key}: cannot read "${s}"`); return (cache[key] = NaN); }
+      try { v = Function(`"use strict";return (${expr});`)(); } catch (e) { v = NaN; }
+      if (!Number.isFinite(v)) { errors.push(`${key}: "${s}" does not give a number`); v = NaN; }
+    } else {
+      v = Number(s);
+      if (!Number.isFinite(v)) { errors.push(`${key}: "${s}" is not a number`); v = NaN; }
+    }
+    return (cache[key] = v);
+  }
+  NUM_KEYS.forEach(k => { out[k] = value(k, 0); });
+  return { values: out, errors };
+}
+
+// Turn editor rows into solver elements. env = {temp_f, rh_pct, elevation_ft, roughness_ft}
+function toModelElements(rows, env) {
+  return rows.map(r => {
+    const { values, errors } = resolveFields(r.v || {});
+    const type = normalizeType(r.type);
+    const unitsBtuh = String((r.v || {}).q_u || "kW").toLowerCase().startsWith("btu");
+    const heat = type === "STATIC" && Number.isFinite(values.q_1) ? values.q_1 * (unitsBtuh ? 1 : KW_TO_BTUH) : 0;
+    return Object.assign({}, values, {
+      heat_btuh: heat,
+      uid: r.uid,
+      element_id: String(r.id || "").trim(),
+      raw_type: r.type,
+      element_type: normalizeType(r.type),
+      f_node: String(r.from || "").trim(),
+      t_node: String(r.to || "").trim(),
+      description: r.desc || "",
+      field_errors: errors,
+      temp_f: env.temp_f, rh_pct: env.rh_pct, elevation_ft: env.elevation_ft, roughness_ft: env.roughness_ft,
+      flow: 0, flow_abs: 0
+    });
+  });
+}
+
+// ---------- validation ----------
+function validateElement(el, all) {
+  const msgs = [];
+  const def = TYPE_DEFS[el.element_type];
+  if (!el.element_id) msgs.push("Element ID is blank.");
+  if (!def) { msgs.push(`Element type "${el.raw_type}" is not supported.`); }
+  if (!el.f_node) msgs.push("From node is blank.");
+  if (!el.t_node) msgs.push("To node is blank.");
+  if (el.f_node && el.f_node === el.t_node) msgs.push("From and To nodes are the same.");
+  (el.field_errors || []).forEach(m => msgs.push(m));
+  if (def) {
+    const names = {};
+    def.fields.forEach(f => { names[f.k] = f.label; });
+    for (const [k, rule] of Object.entries(def.rules)) {
+      const v = el[k];
+      if (!Number.isFinite(v)) continue;
+      if (rule === ">0" && !(v > 0)) msgs.push(`${names[k] || k} must be greater than 0.`);
+      if (rule === ">=0" && v < 0) msgs.push(`${names[k] || k} cannot be negative.`);
+    }
+    if (el.element_type === "SR5_22" && el.ang !== 0 && el.ang !== 90) msgs.push("Leg angle must be 0 (straight) or 90 (branch).");
+    if (el.element_type === "SR5_24" && el.ang !== 0 && ![15, 30, 45, 60, 90].includes(el.ang)) msgs.push("Leg angle must be 0 (straight) or 15, 30, 45, 60, 90.");
+    if (def.partner && el.f_node && el.t_node && !def.partner(el, all)) msgs.push(def.partnerText + " — none found.");
+  }
+  return msgs;
+}
+
+function validateNetwork(els, totalFlow) {
+  const problems = [];   // {element, message}
+  const ids = new Map();
+  els.forEach(e => { if (e.element_id) ids.set(e.element_id, (ids.get(e.element_id) || 0) + 1); });
+  els.forEach(e => {
+    const m = validateElement(e, els);
+    if (e.element_id && ids.get(e.element_id) > 1) m.push(`Element ID "${e.element_id}" is used more than once.`);
+    m.forEach(message => problems.push({ element: e, message }));
+  });
+  const global = [];
+  if (!(totalFlow > 0)) global.push("Inlet flow must be greater than 0.");
+  if (els.length === 0) global.push("Add at least one element.");
+  const from = new Set(els.map(e => e.f_node)), to = new Set(els.map(e => e.t_node));
+  const nodes = new Set([...from, ...to].filter(Boolean));
+  if (els.length && !nodes.has(START_NODE)) global.push(`No element uses the required node "${START_NODE}".`);
+  if (els.length && !nodes.has(END_NODE)) global.push(`No element uses the required node "${END_NODE}".`);
+  nodes.forEach(n => {
+    if (n !== START_NODE && n !== END_NODE) {
+      if (!from.has(n)) global.push(`Node "${n}" has no element leaving it (dead end).`);
+      if (!to.has(n)) global.push(`Node "${n}" has no element entering it.`);
+    }
+  });
+  if (nodes.has(START_NODE) && to.has(START_NODE)) global.push(`Node "${START_NODE}" must only have elements leaving it.`);
+  if (nodes.has(END_NODE) && from.has(END_NODE)) global.push(`Node "${END_NODE}" must only have elements entering it.`);
+  return { problems, global };
+}
+
+// ======================================================================
+// Network solver (replaces scipy.optimize.fsolve)
+// ======================================================================
+function buildNet(elements, totalFlow) {
+  const nodeList = [];
+  const seen = new Set();
+  elements.map(e => e.f_node).concat(elements.map(e => e.t_node)).forEach(n => { if (!seen.has(n)) { seen.add(n); nodeList.push(n); } });
+  const internal = nodeList.filter(n => n !== END_NODE);
+  const idx = new Map(internal.map((n, i) => [n, i]));
+  const allIdx = new Map(nodeList.map((n, i) => [n, i]));
+  const e0 = elements[0] || {};
+  const hasHeat = elements.some(e => e.heat_btuh > 0);
+  return {
+    hasHeat, T0F: e0.temp_f, T0R: e0.temp_f + 459.67,
+    rho0: hasHeat ? airDensity(e0.temp_f, e0.rh_pct, e0.elevation_ft) : 0,
+    cp: hasHeat ? airCp(e0.temp_f, e0.rh_pct, e0.elevation_ft) : 0,
+    pv0: hasHeat ? pSatInHg(e0.temp_f) * (e0.rh_pct / 100) : 0,
+    fAll: elements.map(e => allIdx.get(e.f_node)), tAll: elements.map(e => allIdx.get(e.t_node)),
+    els: elements, totalFlow, nodeList, internal,
+    fIdx: elements.map(e => idx.has(e.f_node) ? idx.get(e.f_node) : -1),
+    tIdx: elements.map(e => idx.has(e.t_node) ? idx.get(e.t_node) : -1),
+    startIdx: idx.get(START_NODE)
+  };
+}
+
+// Air temperature through the network. x = flow at the START air state (mass flow / START density).
+// Heat is added to the air leaving an element; air streams mix at nodes weighted by mass flow.
+function airStates(net, x) {
+  const els = net.els, n = els.length, nn = net.nodeList.length;
+  const T = new Array(nn).fill(net.T0F), Tin = new Array(n).fill(net.T0F), Tout = new Array(n).fill(net.T0F);
+  const k = net.rho0 * 60 * net.cp;     // lb/hr per (cfm) times Btu/lb-F
+  for (let pass = 0; pass <= nn + 1; pass++) {
+    const sm = new Array(nn).fill(0), smt = new Array(nn).fill(0);
+    for (let i = 0; i < n; i++) {
+      const fwd = x[i] >= 0, a = fwd ? net.fAll[i] : net.tAll[i], b = fwd ? net.tAll[i] : net.fAll[i];
+      const mag = Math.abs(x[i]);
+      Tin[i] = T[a];
+      Tout[i] = Tin[i] + (els[i].heat_btuh > 0 ? Math.min(2000, els[i].heat_btuh / (k * Math.max(mag, 1e-3))) : 0);
+      sm[b] += mag; smt[b] += mag * Tout[i];
+    }
+    let change = 0;
+    for (let j = 0; j < nn; j++) {
+      const nt = sm[j] > 1e-9 ? smt[j] / sm[j] : net.T0F;
+      change = Math.max(change, Math.abs(nt - T[j])); T[j] = nt;
+    }
+    if (change < 1e-10) break;
+  }
+  return { T, Tin, Tout };
+}
+
+function residuals(net, x, out) {
+  const els = net.els, n = els.length, m = net.internal.length;
+  if (net.hasHeat) {
+    const st = net.states = airStates(net, x);
+    const e0 = els[0];
+    for (let i = 0; i < n; i++) {
+      const el = els[i], Tin = st.Tin[i];
+      el.tR = Tin + 459.67;
+      el.temp_f = Tin;
+      el.rh_pct = 100 * net.pv0 / pSatInHg(Tin);          // constant humidity ratio
+      el.flow_abs = Math.abs(x[i]) * el.tR / net.T0R;       // same mass flow, larger volume when warmer
+      el.flow = x[i] < 0 ? -el.flow_abs : el.flow_abs;
+      el.t_in = Tin; el.t_out = st.Tout[i];
+    }
+  } else {
+    for (let i = 0; i < n; i++) { els[i].flow = x[i]; els[i].flow_abs = Math.abs(x[i]); }
+  }
+  for (let i = 0; i < n; i++) {
+    const el = els[i];
+    const loss = TYPE_DEFS[el.element_type].run(el, els) * Math.sign(x[i]);
+    const pf = net.fIdx[i] >= 0 ? x[n + net.fIdx[i]] : 0;
+    const pt = net.tIdx[i] >= 0 ? x[n + net.tIdx[i]] : 0;
+    out[i] = pf - pt - loss;
+  }
+  for (let j = 0; j < m; j++) out[n + j] = 0;
+  for (let i = 0; i < n; i++) {
+    if (net.fIdx[i] >= 0) out[n + net.fIdx[i]] -= x[i];
+    if (net.tIdx[i] >= 0) out[n + net.tIdx[i]] += x[i];
+  }
+  out[n + net.startIdx] += net.totalFlow;
+  return out;
+}
+
+function initialGuess(net, pGuess) {
+  const els = net.els, n = els.length;
+  const outCount = {};
+  els.forEach(e => { outCount[e.f_node] = (outCount[e.f_node] || 0) + 1; });
+  const x = [];
+  els.forEach(e => {
+    const splits = outCount[e.f_node] || 1;
+    x.push(e.f_node === START_NODE ? net.totalFlow / splits : (net.totalFlow / 2) / splits);
+  });
+  net.internal.forEach(() => x.push(pGuess));
+  return x;
+}
+
+function solveNetwork(elements, totalFlow, options) {
+  options = options || {};
+  const t0 = Date.now();
+  const net = buildNet(elements, totalFlow);
+  const n = elements.length, m = net.internal.length, N = n + m;
+  const maxIter = options.maxIter || 300;
+  const wMass = 1 / Math.max(totalFlow, 1);
+  const merit = f => { let s = 0; for (let i = 0; i < n; i++) s += f[i] * f[i]; for (let j = n; j < N; j++) { const v = f[j] * wMass; s += v * v; } return s; };
+  const converged = f => {
+    for (let i = 0; i < n; i++) if (!(Math.abs(f[i]) < 1e-9)) return false;
+    for (let j = n; j < N; j++) if (!(Math.abs(f[j]) < 1e-6)) return false;
+    return true;
+  };
+
+  let best = null;
+  const starts = options.pGuesses || [0.1, 0.5, 0.02];
+  for (const pg of starts) {
+    let x = initialGuess(net, pg);
+    let f = new Array(N);
+    try { residuals(net, x, f); } catch (e) { if (e instanceof ModelError) return failure(e.message, e.elementId); throw e; }
+    let mf = merit(f), iter = 0, status = "maxiter", lastErr = null;
+    const fn = new Array(N), fp = new Array(N);
+    for (; iter < maxIter; iter++) {
+      if (converged(f)) { status = "ok"; break; }
+      // finite-difference Jacobian
+      const J = Array.from({ length: N }, () => new Array(N));
+      try {
+        for (let c = 0; c < N; c++) {
+          const h = 1e-6 * Math.max(1, Math.abs(x[c]));
+          const xc = x[c]; x[c] = xc + h;
+          residuals(net, x, fp);
+          x[c] = xc;
+          for (let r = 0; r < N; r++) J[r][c] = (fp[r] - f[r]) / h;
+        }
+      } catch (e) { if (e instanceof ModelError) return failure(e.message, e.elementId); throw e; }
+      let accepted = false;
+      const tryStep = (step) => {
+        let a = 1;
+        for (let k = 0; k < 14; k++, a /= 2) {
+          const xn = x.map((v, i) => v + a * step[i]);
+          try { residuals(net, xn, fn); } catch (e) { if (e instanceof ModelError) throw e; continue; }
+          const mn = merit(fn);
+          if (Number.isFinite(mn) && mn < mf * (1 - 1e-4 * a)) { x = xn; f = fn.slice(); mf = mn; return true; }
+        }
+        return false;
+      };
+      try {
+        const step = solveLinear(J, f.map(v => -v));
+        if (step && step.every(Number.isFinite)) accepted = tryStep(step);
+        if (!accepted) {   // Levenberg-Marquardt fallback
+          const JtJ = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => { let s = 0; for (let r = 0; r < N; r++) s += J[r][i] * J[r][j]; return s; }));
+          const g = Array.from({ length: N }, (_, i) => { let s = 0; for (let r = 0; r < N; r++) s += J[r][i] * f[r]; return -s; });
+          let lam = 1e-4;
+          for (let t = 0; t < 14 && !accepted; t++, lam *= 10) {
+            const A = JtJ.map((row, i) => row.map((v, j) => i === j ? v + lam * (v || 1) : v));
+            const st = solveLinear(A, g);
+            if (st && st.every(Number.isFinite)) accepted = tryStep(st);
+          }
+        }
+      } catch (e) { if (e instanceof ModelError) return failure(e.message, e.elementId); throw e; }
+      if (!accepted) { status = "stalled"; break; }
+    }
+    if (status === "maxiter" && converged(f)) status = "ok";
+    const maxP = Math.max(...f.slice(0, n).map(Math.abs)), maxM = Math.max(0, ...f.slice(n).map(Math.abs));
+    const cand = { status, x, f, iter, maxP, maxM, pg };
+    if (!best || (status === "ok" && best.status !== "ok") || (best.status !== "ok" && merit(f) < merit(best.f))) best = cand;
+    if (status === "ok") break;
+  }
+
+  function failure(message, elementId) {
+    return { converged: false, message, errorElement: elementId || null, iterations: 0, timeMs: Date.now() - t0 };
+  }
+
+  // final pass at the solution with clip warnings collected
+  const warnings = [];
+  const fin = new Array(N);
+  WARN_SINK = warnings;
+  try { residuals(net, best.x, fin); } catch (e) { WARN_SINK = null; if (e instanceof ModelError) return failure(e.message, e.elementId); throw e; } finally { WARN_SINK = null; }
+
+  const nodePressures = { [END_NODE]: 0 };
+  net.internal.forEach((nd, i) => { nodePressures[nd] = best.x[n + i]; });
+  const rows = elements.map((e, i) => ({
+    element_id: e.element_id, flow: e.flow, flowRef: best.x[i],
+    tempIn: net.hasHeat ? e.t_in : e.temp_f, tempOut: net.hasHeat ? e.t_out : e.temp_f, heatBtuh: e.heat_btuh || 0,
+    loss: nodePressures[e.f_node] - nodePressures[e.t_node]
+  }));
+  const nodeTemps = {};
+  net.nodeList.forEach((nd, j) => { nodeTemps[nd] = net.hasHeat ? net.states.T[j] : (elements[0] ? elements[0].temp_f : 0); });
+  const ok = best.status === "ok";
+  return {
+    converged: ok,
+    message: ok ? "Converged" : (best.status === "stalled" ? "The solver stalled before reaching a balanced solution." : "The solver reached its iteration limit."),
+    iterations: best.iter, maxPressureResidual: best.maxP, maxFlowResidual: best.maxM,
+    totalPressure: nodePressures[START_NODE], nodePressures, nodeOrder: [END_NODE].concat(net.internal),
+    rows, nodeTemps, hasHeat: net.hasHeat, warnings, timeMs: Date.now() - t0
+  };
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { OPT, TYPE_DEFS, solveNetwork, resolveFields, toModelElements, validateNetwork, validateElement, normalizeType, NUM_KEYS, START_NODE, END_NODE, makeRbf, sr522Rbf, connectedProps };
+}
+
+  </script>
+
+  <script>
+    "use strict";
+
+    // ======================================================================
+    // Example network (from duct_network.xlsx)
+    // ======================================================================
+    const EXAMPLE_ROWS = [{"id":"LST","type":"STATIC","from":"START","to":"STL-1","desc":"Left Supply Takeoff","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.5"}},{"id":"LS_T1","type":"DUCT","from":"STL-1","to":"STL-2","desc":"Left Supply Trunk 1","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1","k_1":"0"}},{"id":"LS_E1","type":"STATIC","from":"STL-2","to":"STL-3","desc":"Left Supply Elbow 1","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"LS_T2","type":"DUCT","from":"STL-3","to":"STL-4","desc":"Left Supply Trunk 2","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"5.5","k_1":"0"}},{"id":"LS_Y1_S","type":"SR5_22","from":"STL-4","to":"STL-5","desc":"Left Supply Wye #1, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LS_T3","type":"DUCT","from":"STL-5","to":"STL-6","desc":"Left Supply Trunk 3","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"LS_Y2_S","type":"SR5_22","from":"STL-6","to":"STL-7","desc":"Left Supply Wye #2, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LS_T4","type":"DUCT","from":"STL-7","to":"STL-8","desc":"Left Supply Trunk 4","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"LS_Y3_S","type":"SR5_22","from":"STL-8","to":"STL-9","desc":"Left Supply Wye #3, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LS_T5","type":"DUCT","from":"STL-10","to":"STL-11","desc":"Left Supply Trunk 5","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"LS_Y1_B","type":"SR5_22","from":"STL-4","to":"SLB1-1","desc":"Left Supply Wye #1, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LSB1_T1","type":"DUCT","from":"SLB1-1","to":"SLB1-2","desc":"Left Supply Branch 1 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"LSB1_DT","type":"STATIC","from":"SLB1-2","to":"SB1-3","desc":"Left Supply Branch 1 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"LS_Y2_B","type":"SR5_22","from":"STL-6","to":"SLB2-1","desc":"Left Supply Wye #2, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LSB2_T1","type":"DUCT","from":"SLB2-1","to":"SLB2-2","desc":"Left Supply Branch 2 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"LSB2_DT","type":"STATIC","from":"SLB2-2","to":"SB2-3","desc":"Left Supply Branch 2 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"LS_Y3_B","type":"SR5_22","from":"STL-8","to":"SLB3-1","desc":"Left Supply Wye #3, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"LSB3_T1","type":"DUCT","from":"SLB3-1","to":"SLB3-2","desc":"Left Supply Branch 3 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"LSB3_DT","type":"STATIC","from":"SLB3-2","to":"SB3-3","desc":"Left Supply Branch 3 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"LSB4_R1","type":"STATIC","from":"STL-9","to":"STL-10","desc":"Left Supply Branch 4 Reducer 1","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"1.308"}},{"id":"LSB4_E1","type":"CR3_5","from":"STL-11","to":"SLB4-1","desc":"Left Supply Branch 4 Elbow 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"90","r_1":"5.25","no_":"0","l_1":"0","k_1":"0"}},{"id":"LSB4_T1","type":"DUCT","from":"SLB4-1","to":"SLB4-2","desc":"Left Supply Branch 4 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"2.2","k_1":"0"}},{"id":"LSB4_DT","type":"STATIC","from":"SLB4-2","to":"SB4-3","desc":"Left Supply Branch 4 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"RST","type":"STATIC","from":"START","to":"STR-1","desc":"Right Supply Takeoff","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.5"}},{"id":"RS_T1","type":"DUCT","from":"STR-1","to":"STR-2","desc":"Right Supply Trunk 1","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1","k_1":"0"}},{"id":"RS_E1","type":"STATIC","from":"STR-2","to":"STR-3","desc":"Right Supply Elbow 1","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"RS_T2","type":"DUCT","from":"STR-3","to":"STR-4","desc":"Right Supply Trunk 2","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"5.5","k_1":"0"}},{"id":"RS_Y1_S","type":"SR5_22","from":"STR-4","to":"STR-5","desc":"Right Supply Wye #1, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RS_T3","type":"DUCT","from":"STR-5","to":"STR-6","desc":"Right Supply Trunk 3","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"RS_Y2_S","type":"SR5_22","from":"STR-6","to":"STR-7","desc":"Right Supply Wye #2, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RS_T4","type":"DUCT","from":"STR-7","to":"STR-8","desc":"Right Supply Trunk 4","v":{"w_1":"20","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"RS_Y3_S","type":"SR5_22","from":"STR-8","to":"STR-9","desc":"Right Supply Wye #3, Straight","v":{"w_1":"20","h_1":"16.7","w_2":"20","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RS_T5","type":"DUCT","from":"STR-10","to":"STR-11","desc":"Right Supply Trunk 5","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.7","k_1":"0"}},{"id":"RS_Y1_B","type":"SR5_22","from":"STR-4","to":"SRB1-1","desc":"Right Supply Wye #1, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RSB1_T1","type":"DUCT","from":"SRB1-1","to":"SRB1-2","desc":"Right Supply Branch 1 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"RSB1_DT","type":"STATIC","from":"SRB1-2","to":"SB1-3","desc":"Right Supply Branch 1 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"RS_Y2_B","type":"SR5_22","from":"STR-6","to":"SRB2-1","desc":"Right Supply Wye #2, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RSB2_T1","type":"DUCT","from":"SRB2-1","to":"SRB2-2","desc":"Right Supply Branch 2 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"RSB2_DT","type":"STATIC","from":"SRB2-2","to":"SB2-3","desc":"Right Supply Branch 2 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"RS_Y3_B","type":"SR5_22","from":"STR-8","to":"SRB3-1","desc":"Right Supply Wye #3, Branch","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"90","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"RSB3_T1","type":"DUCT","from":"SRB3-1","to":"SRB3-2","desc":"Right Supply Branch 3 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.2","k_1":"0"}},{"id":"RSB3_DT","type":"STATIC","from":"SRB3-2","to":"SB3-3","desc":"Right Supply Branch 3 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"RSB4_R1","type":"STATIC","from":"STR-9","to":"STR-10","desc":"Right Supply Branch 4 Reducer 1","v":{"w_1":"20","h_1":"16.7","w_2":"7","h_2":"16.7","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"1.308"}},{"id":"RSB4_E1","type":"CR3_5","from":"STR-11","to":"SRB4-1","desc":"Right Supply Branch 4 Elbow 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"90","r_1":"5.25","no_":"0","l_1":"0","k_1":"0"}},{"id":"RSB4_T1","type":"DUCT","from":"SRB4-1","to":"SRB4-2","desc":"Right Supply Branch 4 Trunk 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"2.2","k_1":"0"}},{"id":"RSB4_DT","type":"STATIC","from":"SRB4-2","to":"SB4-3","desc":"Right Supply Branch 4 Dovetail","v":{"w_1":"3.5","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.07"}},{"id":"SB1_E1","type":"STATIC","from":"SB1-3","to":"SB1-4","desc":"Supply Branch 1 Elbow 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"SB2_E1","type":"STATIC","from":"SB2-3","to":"SB2-4","desc":"Supply Branch 2 Elbow 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"SB3_E1","type":"STATIC","from":"SB3-3","to":"SB3-4","desc":"Supply Branch 3 Elbow 1","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"SB4_E3","type":"STATIC","from":"SB4-3","to":"SB4-4","desc":"Supply Branch 4 Elbow 3","v":{"w_1":"7","h_1":"16.7","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0.06"}},{"id":"PA_1","type":"STATIC","from":"SB1-4","to":"RB1-1","desc":"PA 1","v":{"w_1":"12","h_1":"12","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"5.47"}},{"id":"PA_2","type":"STATIC","from":"SB2-4","to":"RB2-1","desc":"PA 2","v":{"w_1":"12","h_1":"12","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"5.47"}},{"id":"PA_3","type":"STATIC","from":"SB3-4","to":"RB3-1","desc":"PA 3","v":{"w_1":"12","h_1":"12","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"5.47"}},{"id":"PA_4","type":"STATIC","from":"SB4-4","to":"RB4-1","desc":"PA 4","v":{"w_1":"12","h_1":"12","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"5.47"}},{"id":"U","type":"CD3_2","from":"RB4-1","to":"RB4-2","desc":"","v":{"w_1":"16","h_1":"0","w_2":"0","h_2":"0","ang":"90","r_1":"=w_1*1","no_":"4","l_1":"0","k_1":"0"}},{"id":"V","type":"DUCT","from":"RB4-2","to":"RB4-3","desc":"","v":{"w_1":"16","h_1":"0","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.5","k_1":"0"}},{"id":"W","type":"ED5_5","from":"RB4-3","to":"RT-1","desc":"","v":{"w_1":"20","h_1":"0","w_2":"16","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"X","type":"CD3_3","from":"RB3-1","to":"RB3-2","desc":"","v":{"w_1":"16","h_1":"0","w_2":"0","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"Y","type":"ED5_5","from":"RB3-2","to":"RT-1","desc":"","v":{"w_1":"20","h_1":"0","w_2":"16","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"Z","type":"DUCT","from":"RT-1","to":"RT-2","desc":"","v":{"w_1":"20","h_1":"0","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.5","k_1":"0"}},{"id":"AA","type":"ED5_5","from":"RT-2","to":"RT-3","desc":"","v":{"w_1":"22","h_1":"0","w_2":"20","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AB","type":"CD3_3","from":"RB2-1","to":"RB2-2","desc":"","v":{"w_1":"15","h_1":"0","w_2":"0","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AC","type":"ED5_5","from":"RB2-2","to":"RT-3","desc":"","v":{"w_1":"22","h_1":"0","w_2":"15","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AD","type":"DUCT","from":"RT-3","to":"RT-4","desc":"","v":{"w_1":"22","h_1":"0","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"1.5","k_1":"0"}},{"id":"AE","type":"ED5_5","from":"RT-4","to":"RT-5","desc":"","v":{"w_1":"22","h_1":"0","w_2":"22","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AF","type":"CD3_3","from":"RB1-1","to":"RB1-2","desc":"","v":{"w_1":"15","h_1":"0","w_2":"0","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AG","type":"ED5_5","from":"RB1-2","to":"RT-5","desc":"","v":{"w_1":"22","h_1":"0","w_2":"15","h_2":"0","ang":"45","r_1":"0","no_":"0","l_1":"0","k_1":"0"}},{"id":"AH","type":"DUCT","from":"RT-5","to":"RT-6","desc":"Return Trunk 1","v":{"w_1":"22","h_1":"0","w_2":"0","h_2":"0","ang":"0","r_1":"0","no_":"0","l_1":"6","k_1":"0"}},{"id":"AI","type":"CD3_2","from":"RT-6","to":"END","desc":"Return Elbow 1","v":{"w_1":"22","h_1":"0","w_2":"0","h_2":"0","ang":"90","r_1":"33","no_":"5","l_1":"0","k_1":"0"}}];
+    const DEFAULT_GLOBALS = { inlet: "4730", temp: "75", rh: "30", elev: "0", rough: "0.0005" };
+    const STORE_KEY = "ductNetworkSolver.project.v1";
+    const CSV_COLS = ["Element_ID", "Element_Type", "From_Node", "To_Node", "w_1", "h_1", "w_2", "h_2", "ang", "r_1", "no_", "l_1", "k_1", "Heat_Input", "Heat_Units", "Description"];
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const ICON = {
+      grip: '<svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="14" r="1.6"/><circle cx="10" cy="14" r="1.6"/></g></svg>',
+      trash: '<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h12M6 4.5V2.8h4v1.7M3.8 4.5l.7 10.2c0 .6.5 1 1.1 1h4.8c.6 0 1.1-.4 1.1-1l.7-10.2M6.6 7.5v5M9.4 7.5v5"/></svg>',
+      chev: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2l4 4-4 4"/></svg>',
+      flag: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6v4M8 11v.1"/></svg>'
+    };
+
+    // ======================================================================
+    // State
+    // ======================================================================
+    let uidCounter = 1;
+    const newUid = () => "u" + (uidCounter++);
+    const blankValues = () => ({ w_1: "", h_1: "", w_2: "", h_2: "", ang: "", r_1: "", no_: "", l_1: "", k_1: "", q_1: "", q_u: "kW" });
+
+    const state = { globals: Object.assign({}, DEFAULT_GLOBALS), elements: [] };
+    const ui = { expanded: new Set(), filter: "", tab: "elements", result: null, stale: false, sort: { results: null, nodes: null }, undo: null };
+
+    function rowsToElements(rows) {
+      return rows.map(r => ({
+        uid: newUid(),
+        id: String(r.id == null ? "" : r.id),
+        type: normalizeType(r.type) || "DUCT",
+        from: String(r.from == null ? "" : r.from),
+        to: String(r.to == null ? "" : r.to),
+        desc: String(r.desc == null ? "" : r.desc),
+        v: Object.assign(blankValues(), r.v || {})
+      }));
+    }
+    function snapshot() {
+      return JSON.stringify({ globals: state.globals, elements: state.elements.map(e => ({ id: e.id, type: e.type, from: e.from, to: e.to, desc: e.desc, v: e.v })) });
+    }
+    function restoreSnapshot(json) {
+      const p = JSON.parse(json);
+      state.globals = Object.assign({}, DEFAULT_GLOBALS, p.globals || {});
+      state.elements = rowsToElements(p.elements || []);
+      ui.expanded.clear(); ui.result = null;
+      syncGlobalInputs(); renderAll(); markDirty(true);
+    }
+    function save() {
+      try { localStorage.setItem(STORE_KEY, snapshot()); } catch (e) { /* storage unavailable */ }
+    }
+
+    // ======================================================================
+    // Toast + undo
+    // ======================================================================
+    let toastTimer = null;
+    function toast(msg, action) {
+      $("toastMsg").textContent = msg;
+      const b = $("toastAction");
+      if (action) { b.hidden = false; b.textContent = action.label; b.onclick = () => { hideToast(); action.run(); }; }
+      else { b.hidden = true; b.onclick = null; }
+      $("toast").style.display = "flex";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, action ? 8000 : 4000);
+    }
+    function hideToast() { $("toast").style.display = "none"; }
+    function withUndo(message, fn) {
+      const before = snapshot();
+      fn();
+      toast(message, { label: "Undo", run: () => restoreSnapshot(before) });
+    }
+
+    // ======================================================================
+    // Globals
+    // ======================================================================
+    function syncGlobalInputs() {
+      document.querySelectorAll("[data-g]").forEach(i => { i.value = state.globals[i.dataset.g]; });
+    }
+    function num(s) { const t = String(s == null ? "" : s).trim(); return t === "" ? NaN : Number(t); }
+    function readEnv() {
+      const g = state.globals;
+      return { inlet: num(g.inlet), temp_f: num(g.temp), rh_pct: num(g.rh), elevation_ft: num(g.elev), roughness_ft: num(g.rough) };
+    }
+    function envErrors(e) {
+      const out = [];
+      if (!(e.inlet > 0)) out.push("Inlet airflow must be a number greater than 0.");
+      if (!Number.isFinite(e.temp_f) || e.temp_f < -100 || e.temp_f > 400) out.push("Air temperature must be a number between -100 and 400 °F.");
+      if (!(e.rh_pct >= 0 && e.rh_pct <= 100)) out.push("Relative humidity must be between 0 and 100%.");
+      if (!Number.isFinite(e.elevation_ft) || e.elevation_ft < -1000 || e.elevation_ft > 40000) out.push("Elevation must be between -1,000 and 40,000 ft.");
+      if (!(e.roughness_ft >= 0)) out.push("Duct roughness must be 0 or greater.");
+      return out;
+    }
+
+    // ======================================================================
+    // Validation (live, per row)
+    // ======================================================================
+    function buildModel() {
+      const env = readEnv();
+      return toModelElements(state.elements, { temp_f: env.temp_f, rh_pct: env.rh_pct, elevation_ft: env.elevation_ft, roughness_ft: env.roughness_ft });
+    }
+    function validateAll() {
+      const els = buildModel();
+      const v = validateNetwork(els, readEnv().inlet);
+      const byUid = new Map();
+      v.problems.forEach(p => {
+        if (!byUid.has(p.element.uid)) byUid.set(p.element.uid, []);
+        byUid.get(p.element.uid).push(p.message);
+      });
+      return { els, byUid, global: v.global, problems: v.problems };
+    }
+    function applyFlags() {
+      const { byUid } = validateAll();
+      document.querySelectorAll(".el-row").forEach(row => {
+        const msgs = byUid.get(row.dataset.uid) || [];
+        row.classList.toggle("has-error", msgs.length > 0);
+        const flag = row.querySelector(".el-flag");
+        if (flag) flag.title = msgs.join("\n");
+        const box = row.querySelector(".el-msgs");
+        if (box) box.innerHTML = msgs.map(m => `<div>${esc(m)}</div>`).join("");
+        const el = state.elements.find(e => e.uid === row.dataset.uid);
+        const pb = row.querySelector(".el-partner");
+        if (el && pb) pb.innerHTML = partnerHTML(el);
+      });
+    }
+
+    // ======================================================================
+    // Element list rendering
+    // ======================================================================
+    function matchesFilter(el) {
+      const q = ui.filter.trim().toLowerCase();
+      if (!q) return true;
+      const def = TYPE_DEFS[el.type];
+      return [el.id, el.type, def ? def.code : "", el.from, el.to, el.desc].some(s => String(s).toLowerCase().includes(q));
+    }
+    function fieldHTML(el, f) {
+      const label = f.label + (f.unit ? ` (${f.unit})` : "");
+      const val = el.v[f.k];
+      const ph = f.k === "r_1" || f.k === "w_2" ? "" : "";
+      if (f.select) {
+        const cur = val || f.select[0];
+        return `<label class="fld"><span>${esc(label)}</span>
+        <select data-k="${f.k}">${f.select.map(o => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
+      }
+      return `<label class="fld"><span>${esc(label)}</span>
+        <input type="text" inputmode="decimal" autocomplete="off" data-k="${f.k}" value="${esc(val)}" placeholder="${ph}" />
+        ${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</label>`;
+    }
+    function partnerHTML(el) {
+      const def = TYPE_DEFS[el.type];
+      if (!def || !def.partner) return "";
+      const model = buildModel();
+      const me = model.find(m => m.uid === el.uid);
+      const p = me ? def.partner(me, model) : null;
+      return `${esc(def.partnerText)}: ${p ? `<b>${esc(p.element_id)}</b>` : "<b>none found</b>"}`;
+    }
+    function bodyHTML(el) {
+      const def = TYPE_DEFS[el.type];
+      const typeOpts = Object.keys(TYPE_DEFS).map(k => `<option value="${k}" ${k === el.type ? "selected" : ""}>${esc(TYPE_DEFS[k].label)}</option>`).join("")
+        + (def ? "" : `<option value="${esc(el.type)}" selected>Unsupported: ${esc(el.type)}</option>`);
+      return `<div class="el-body" id="b-${el.uid}">
+        <div class="fields">
+          <label class="fld"><span>Element ID</span><input type="text" data-p="id" value="${esc(el.id)}" autocomplete="off" /></label>
+          <label class="fld wide"><span>Type</span><select data-p="type">${typeOpts}</select></label>
+          <label class="fld"><span>From node</span><input type="text" data-p="from" list="nodeList" value="${esc(el.from)}" autocomplete="off" /></label>
+          <label class="fld"><span>To node</span><input type="text" data-p="to" list="nodeList" value="${esc(el.to)}" autocomplete="off" /></label>
+          <label class="fld wide"><span>Description</span><input type="text" data-p="desc" value="${esc(el.desc)}" autocomplete="off" /></label>
+        </div>
+        <div class="fields">${def ? def.fields.map(f => fieldHTML(el, f)).join("") : '<div class="hint">Choose a supported type to edit its dimensions.</div>'}</div>
+        <div class="el-partner">${partnerHTML(el)}</div>
+        <div class="el-msgs"></div>
+      </div>`;
+    }
+    function rowHTML(el) {
+      const open = ui.expanded.has(el.uid);
+      const def = TYPE_DEFS[el.type];
+      return `<div class="el-row ${open ? "open" : ""}" data-uid="${el.uid}">
+        <div class="el-head">
+          <button type="button" class="grip" aria-label="Reorder ${esc(el.id || "element")}. Drag, or press the up and down arrow keys." title="Drag to reorder">${ICON.grip}</button>
+          <button type="button" class="el-toggle" aria-expanded="${open}" aria-controls="b-${el.uid}">
+            <span class="chev">${ICON.chev}</span>
+            <span class="el-id">${esc(el.id) || "(no ID)"}</span>
+            <span class="badge-type">${def ? esc(def.code) : esc(el.type)}</span>
+            <span class="el-nodes">${esc(el.from) || "?"} → ${esc(el.to) || "?"}</span>
+            <span class="el-desc">${esc(el.desc)}</span>
+            <span class="el-res"></span>
+          </button>
+          <span class="el-flag">${ICON.flag}</span>
+          <button type="button" class="trash" aria-label="Delete ${esc(el.id || "element")}" title="Delete element">${ICON.trash}</button>
+        </div>
+        ${open ? bodyHTML(el) : ""}
+      </div>`;
+    }
+    function renderList() {
+      const list = $("elList");
+      list.classList.toggle("filtering", !!ui.filter.trim());
+      const shown = state.elements.filter(matchesFilter);
+      list.innerHTML = shown.length ? shown.map(rowHTML).join("")
+        : `<div class="empty">${state.elements.length ? "No elements match the filter." : "No elements yet. Use “+ Add an element” below to start."}</div>`;
+      $("countLabel").textContent = ui.filter.trim() ? `${shown.length} of ${state.elements.length} elements` : `${state.elements.length} elements`;
+      refreshNodeList(); applyFlags(); refreshResultChips();
+    }
+    function rerenderRow(uid) {
+      const row = document.querySelector(`.el-row[data-uid="${uid}"]`);
+      const el = state.elements.find(e => e.uid === uid);
+      if (!row || !el) return;
+      row.outerHTML = rowHTML(el);
+      applyFlags(); refreshResultChips();
+    }
+    function refreshNodeList() {
+      const set = new Set([START_NODE, END_NODE]);
+      state.elements.forEach(e => { if (e.from.trim()) set.add(e.from.trim()); if (e.to.trim()) set.add(e.to.trim()); });
+      $("nodeList").innerHTML = [...set].map(n => `<option value="${esc(n)}"></option>`).join("");
+    }
+    function updateHeader(row, el) {
+      const def = TYPE_DEFS[el.type];
+      row.querySelector(".el-id").textContent = el.id || "(no ID)";
+      row.querySelector(".badge-type").textContent = def ? def.code : el.type;
+      row.querySelector(".el-nodes").textContent = `${el.from || "?"} → ${el.to || "?"}`;
+      row.querySelector(".el-desc").textContent = el.desc;
+    }
+    function refreshResultChips() {
+      const byId = ui.result && ui.result.byId;
+      document.querySelectorAll(".el-row").forEach(row => {
+        const chip = row.querySelector(".el-res");
+        if (!chip) return;
+        const el = state.elements.find(e => e.uid === row.dataset.uid);
+        const r = el && byId ? byId.get(el.id) : null;
+        chip.classList.toggle("stale", ui.stale);
+        chip.textContent = r ? `${fmtFlow(r.flow)} CFM · ${r.loss.toFixed(4)} in.` : "";
+        chip.title = r ? (ui.stale ? "Out of date: inputs changed since the last solve" : "Flow and pressure loss from the last solve") : "";
+      });
+    }
+
+    // ---------- list interactions (delegated) ----------
+    const elList = $("elList");
+    function findEl(node) {
+      const row = node.closest(".el-row");
+      return row ? { row, el: state.elements.find(e => e.uid === row.dataset.uid) } : {};
+    }
+    elList.addEventListener("click", e => {
+      const trash = e.target.closest(".trash");
+      if (trash) {
+        const { el } = findEl(trash); if (!el) return;
+        withUndo(`Deleted ${el.id || "element"}.`, () => {
+          state.elements = state.elements.filter(x => x.uid !== el.uid);
+          ui.expanded.delete(el.uid);
+          renderList(); markDirty();
+        });
+        return;
+      }
+      const tog = e.target.closest(".el-toggle");
+      if (tog) {
+        const { el } = findEl(tog); if (!el) return;
+        if (ui.expanded.has(el.uid)) ui.expanded.delete(el.uid); else ui.expanded.add(el.uid);
+        rerenderRow(el.uid);
+      }
+    });
+    elList.addEventListener("input", e => {
+      const t = e.target;
+      const { row, el } = findEl(t); if (!el) return;
+      if (t.dataset.p && t.tagName === "INPUT") el[t.dataset.p] = t.value;
+      else if (t.dataset.k) el.v[t.dataset.k] = t.value;
+      else return;
+      updateHeader(row, el); refreshNodeList(); applyFlags(); markDirty();
+    });
+    elList.addEventListener("change", e => {
+      const t = e.target;
+      if (t.tagName === "SELECT" && t.dataset.p === "type") {
+        const { el } = findEl(t); if (!el) return;
+        el.type = t.value; rerenderRow(el.uid); markDirty();
+        const again = document.querySelector(`.el-row[data-uid="${el.uid}"] select[data-p="type"]`);
+        if (again) again.focus();
+      }
+    });
+
+    // ---------- reorder: pointer drag on the grip, or arrow keys ----------
+    let drag = null;
+    function clearDropMarks() { elList.querySelectorAll(".drop-before,.drop-after").forEach(r => r.classList.remove("drop-before", "drop-after")); }
+    function updateDropTarget() {
+      if (!drag) return;
+      const rows = [...elList.querySelectorAll(".el-row:not(.dragging)")];
+      clearDropMarks();
+      drag.beforeUid = null;
+      for (const r of rows) {
+        const b = r.getBoundingClientRect();
+        if (drag.y < b.top + b.height / 2) { r.classList.add("drop-before"); drag.beforeUid = r.dataset.uid; return; }
+      }
+      if (rows.length) rows[rows.length - 1].classList.add("drop-after");
+    }
+    function dragLoop() {
+      if (!drag) return;
+      if (drag.y < 70) window.scrollBy(0, -14);
+      else if (drag.y > window.innerHeight - 70) window.scrollBy(0, 14);
+      updateDropTarget();
+      drag.raf = requestAnimationFrame(dragLoop);
+    }
+    elList.addEventListener("pointerdown", e => {
+      const grip = e.target.closest(".grip");
+      if (!grip || ui.filter.trim() || e.button > 0) return;
+      e.preventDefault();
+      const row = grip.closest(".el-row");
+      try { grip.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      drag = { uid: row.dataset.uid, row, id: e.pointerId, y: e.clientY, beforeUid: null, raf: null };
+      row.classList.add("dragging");
+      drag.raf = requestAnimationFrame(dragLoop);
+    });
+    elList.addEventListener("pointermove", e => { if (drag && e.pointerId === drag.id) drag.y = e.clientY; });
+    function finishDrag(commit) {
+      if (!drag) return;
+      cancelAnimationFrame(drag.raf);
+      const d = drag; drag = null;
+      d.row.classList.remove("dragging"); clearDropMarks();
+      if (!commit) return;
+      const from = state.elements.findIndex(x => x.uid === d.uid);
+      const moving = state.elements[from];
+      const rest = state.elements.filter(x => x.uid !== d.uid);
+      let at = d.beforeUid ? rest.findIndex(x => x.uid === d.beforeUid) : rest.length;
+      if (at < 0) at = rest.length;
+      rest.splice(at, 0, moving);
+      const changed = rest.some((x, i) => x !== state.elements[i]);
+      state.elements = rest;
+      if (changed) { renderList(); renderResults(); save(); }
+    }
+    elList.addEventListener("pointerup", e => { if (drag && e.pointerId === drag.id) finishDrag(true); });
+    elList.addEventListener("pointercancel", () => finishDrag(false));
+    elList.addEventListener("keydown", e => {
+      const grip = e.target.closest(".grip");
+      if (!grip || ui.filter.trim() || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const { el } = findEl(grip); if (!el) return;
+      const i = state.elements.indexOf(el), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= state.elements.length) return;
+      state.elements.splice(i, 1); state.elements.splice(j, 0, el);
+      renderList(); renderResults(); save();
+      const g = document.querySelector(`.el-row[data-uid="${el.uid}"] .grip`);
+      if (g) g.focus();
+    });
+
+    // ---------- toolbar for the list ----------
+    $("btnAdd").addEventListener("click", () => {
+      const used = new Set(state.elements.map(e => e.id));
+      let n = state.elements.length + 1;
+      while (used.has("E" + n)) n++;
+      const el = { uid: newUid(), id: "E" + n, type: "DUCT", from: "", to: "", desc: "", v: blankValues() };
+      state.elements.push(el);
+      ui.expanded.add(el.uid);
+      $("filter").value = ""; ui.filter = "";
+      renderList(); markDirty();
+      const row = document.querySelector(`.el-row[data-uid="${el.uid}"]`);
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); const inp = row.querySelector('input[data-p="id"]'); if (inp) { inp.focus(); inp.select(); } }
+    });
+    $("btnExpand").addEventListener("click", () => { state.elements.filter(matchesFilter).forEach(e => ui.expanded.add(e.uid)); renderList(); });
+    $("btnCollapse").addEventListener("click", () => { ui.expanded.clear(); renderList(); });
+    $("filter").addEventListener("input", e => { ui.filter = e.target.value; renderList(); });
+
+    // ======================================================================
+    // Stale tracking
+    // ======================================================================
+    function markDirty(silent) {
+      if (ui.result) ui.stale = true;
+      updateBadges();
+      if (!silent && ui.result) setStatus("Inputs changed. Click Solve Network to refresh the results.", "stale");
+      save();
+    }
+    function setStatus(msg, cls) { const s = $("status"); s.textContent = msg; s.className = "status-message" + (cls ? " " + cls : ""); }
+    function updateBadges() {
+      const b = $("resultBadge");
+      if (!ui.result) { b.textContent = "Not solved"; b.className = "badge none"; }
+      else if (!ui.result.res.converged) { b.textContent = "Not converged"; b.className = "badge bad"; }
+      else if (ui.stale) { b.textContent = "Out of date – click Solve Network"; b.className = "badge stale"; }
+      else { b.textContent = "Current"; b.className = "badge"; }
+      $("metrics").classList.toggle("stale", ui.stale);
+      document.querySelectorAll(".el-res").forEach(c => c.classList.toggle("stale", ui.stale));
+      const rb = $("resultsBody"); if (rb) rb.classList.toggle("stale-table", ui.stale);
+      const nb = $("nodesBody"); if (nb) nb.classList.toggle("stale-table", ui.stale);
+      $("pane-diagram").classList.toggle("stale", ui.stale);
+    }
+
+    // ======================================================================
+    // Solve
+    // ======================================================================
+    function goToElement(uid) {
+      setTab("elements");
+      ui.expanded.add(uid);
+      if (ui.filter) { ui.filter = ""; $("filter").value = ""; }
+      renderList();
+      const row = document.querySelector(`.el-row[data-uid="${uid}"]`);
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    }
+    function showProblems(items, title) {
+      const box = $("problemBox");
+      if (!items.length) { box.innerHTML = ""; return; }
+      box.innerHTML = `<div class="notice error"><b>${esc(title)}</b><ul>${items.map(i =>
+        `<li>${i.uid ? `<button type="button" class="linklike" data-goto="${i.uid}">${esc(i.label)}</button>: ` : ""}${esc(i.message)}</li>`).join("")}</ul></div>`;
+    }
+    $("problemBox").addEventListener("click", e => {
+      const b = e.target.closest("[data-goto]"); if (b) goToElement(b.dataset.goto);
+    });
+
+    function solve() {
+      const env = readEnv();
+      const ge = envErrors(env);
+      const v = validateAll();
+      const items = ge.map(m => ({ message: m }))
+        .concat(v.global.map(m => ({ message: m })))
+        .concat(v.problems.map(p => ({ uid: p.element.uid, label: p.element.element_id || "(no ID)", message: p.message })));
+      if (items.length) {
+        setTab("elements");
+        showProblems(items.slice(0, 40), `Fix ${items.length} problem${items.length === 1 ? "" : "s"} before solving`);
+        setStatus("The network has problems to fix first.", "error");
+        $("problemBox").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
+      showProblems([], "");
+      $("btnSolve").disabled = true; setStatus("Solving…", "");
+      setTimeout(() => {
+        let res;
+        try { res = solveNetwork(v.els, env.inlet); }
+        catch (err) { res = { converged: false, message: "Unexpected error: " + err.message, iterations: 0, rows: [], warnings: [], timeMs: 0 }; }
+        $("btnSolve").disabled = false;
+        if (res.errorElement) {
+          const el = state.elements.find(x => x.id === res.errorElement);
+          showProblems([{ uid: el && el.uid, label: res.errorElement, message: res.message }], "The solver could not evaluate an element");
+          setTab("elements"); setStatus("An element could not be evaluated.", "error");
+          if (el) goToElement(el.uid);
+          return;
+        }
+        if (!res.rows) { setStatus(res.message || "The solver could not run.", "error"); return; }
+        const model = v.els;
+        const byId = new Map(res.rows.map(r => [r.element_id, r]));
+        ui.result = { res, byId, model, env };
+        ui.stale = false;
+        renderResults(); updateBadges(); refreshResultChips();
+        if (res.converged) setStatus(`Solved in ${res.iterations} iterations (${res.timeMs} ms).`, "ok");
+        else setStatus(res.message + " The values shown are not balanced.", "error");
+        setTab("results");
+      }, 20);
+    }
+    $("btnSolve").addEventListener("click", solve);
+
+    // ======================================================================
+    // Results rendering
+    // ======================================================================
+    const fmtFlow = q => (Math.abs(q) < 1e-9 ? 0 : q).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    function shapeOf(m) { return m.h_1 <= 0.01 ? "Round" : "Rectangular"; }
+    function velocityOf(m, flow) {
+      if (m.element_type !== "DUCT" && m.element_type !== "STATIC") return null;
+      const a = m.h_1 <= 0.01 ? Math.PI * Math.pow(m.w_1 / 12, 2) / 4 : (m.w_1 / 12) * (m.h_1 / 12);
+      return a > 0 ? Math.abs(flow) / a : null;
+    }
+    function resultRows() {
+      if (!ui.result) return [];
+      const { byId, model } = ui.result;
+      const order = new Map(state.elements.map((e, i) => [e.uid, i]));
+      return model.map(m => {
+        const r = byId.get(m.element_id);
+        return { order: order.has(m.uid) ? order.get(m.uid) : 9999, id: m.element_id, type: (TYPE_DEFS[m.element_type] || {}).code || m.element_type,
+          from: m.f_node, to: m.t_node, desc: m.description, shape: shapeOf(m), flow: r.flow, vel: velocityOf(m, r.flow), loss: r.loss, tIn: r.tempIn, tOut: r.tempOut, heat: r.heatBtuh || 0 };
+      });
+    }
+    function sortedBy(rows, sort, defaultKey) {
+      const s = sort || { key: defaultKey, dir: 1 };
+      const out = rows.slice();
+      out.sort((a, b) => {
+        const x = a[s.key], y = b[s.key];
+        const c = (typeof x === "string" || typeof y === "string") ? String(x == null ? "" : x).localeCompare(String(y == null ? "" : y), undefined, { numeric: true })
+          : ((x == null ? -Infinity : x) - (y == null ? -Infinity : y));
+        return c * s.dir;
+      });
+      return out;
+    }
+    function headHTML(cols, sort) {
+      return "<tr>" + cols.map(c => {
+        const arrow = sort && sort.key === c.key ? `<span class="arrow">${sort.dir > 0 ? "▲" : "▼"}</span>` : "";
+        return `<th data-sort="${c.key}" class="${c.l ? "l" : ""}">${c.label}${arrow}</th>`;
+      }).join("") + "</tr>";
+    }
+    function renderResults() {
+      const rb = $("resultsBody"), nb = $("nodesBody"), wb = $("warnBody");
+      const metr = { total: "—", totalSub: "Not solved yet", st: "—", stSub: " ", net: "—", netSub: " ", top: "—", topSub: " " };
+      if (!ui.result) {
+        rb.innerHTML = `<div class="results-empty">No results yet. Click <b>Solve Network</b> to calculate flows and pressure losses.</div>`;
+        nb.innerHTML = rb.innerHTML; wb.innerHTML = "";
+        $("resCount").textContent = ""; $("tabWarnings").innerHTML = "Notes &amp; Warnings";
+        applyMetrics(metr); renderDiagram(); updateBadges(); return;
+      }
+      const { res, model, env } = ui.result;
+      const rows = resultRows();
+      const cols = [
+        { key: "order", label: "#" }, { key: "id", label: "Element", l: 1 }, { key: "type", label: "Type", l: 1 },
+        { key: "from", label: "From", l: 1 }, { key: "to", label: "To", l: 1 }, { key: "shape", label: "Shape", l: 1 },
+        { key: "flow", label: "Flow (ACFM)" }, { key: "vel", label: "Velocity (fpm)" }, { key: "loss", label: "Loss (in. w.g.)" }
+      ].concat(res.hasHeat ? [{ key: "tIn", label: "Air in (°F)" }, { key: "tOut", label: "Air out (°F)" }] : [], [{ key: "desc", label: "Description", l: 1 }]);
+      const sorted = sortedBy(rows, ui.sort.results, "order");
+      const topLoss = rows.reduce((a, b) => Math.abs(b.loss) > Math.abs(a.loss) ? b : a, rows[0]);
+      rb.innerHTML = `<div class="table-scroll"><table><thead>${headHTML(cols, ui.sort.results)}</thead><tbody>${sorted.map((r, i) =>
+        `<tr class="${topLoss && r.id === topLoss.id ? "top" : ""}"><td>${r.order + 1}</td><td class="l"><b>${esc(r.id)}</b></td><td class="l">${esc(r.type)}</td><td class="l">${esc(r.from)}</td><td class="l">${esc(r.to)}</td><td class="l">${r.shape}</td>` +
+        `<td class="num">${fmtFlow(r.flow)}</td><td class="num">${r.vel == null ? "—" : Math.round(r.vel).toLocaleString()}</td><td class="num">${r.loss.toFixed(4)}</td>${res.hasHeat ? `<td class="num">${r.tIn.toFixed(1)}</td><td class="num${r.heat > 0 ? " heated" : ""}">${r.tOut.toFixed(1)}</td>` : ""}<td class="l">${esc(r.desc)}</td></tr>`).join("")}</tbody></table></div>`;
+      $("resCount").textContent = `${rows.length} elements · highlighted row = highest loss · negative loss = static pressure regain` + (res.hasHeat ? " · flow is actual ACFM at each element's inlet air temperature" : "");
+
+      const nodeRows = res.nodeOrder.map((n, i) => ({ node: n, p: res.nodePressures[n], t: res.nodeTemps ? res.nodeTemps[n] : null, order: n === START_NODE ? -1 : (n === END_NODE ? 1e9 : i) }));
+      const ncols = [{ key: "order", label: "#" }, { key: "node", label: "Node", l: 1 }, { key: "p", label: "Static pressure (in. w.g.)" }].concat(res.hasHeat ? [{ key: "t", label: "Air temperature (°F)" }] : []);
+      const nsorted = sortedBy(nodeRows, ui.sort.nodes, "order");
+      nb.innerHTML = `<div class="table-scroll"><table><thead>${headHTML(ncols, ui.sort.nodes)}</thead><tbody>${nsorted.map((r, i) =>
+        `<tr><td>${i + 1}</td><td class="l"><b>${esc(r.node)}</b></td><td class="num">${r.p.toFixed(4)}</td>${res.hasHeat ? `<td class="num">${r.t.toFixed(1)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+
+      // warnings
+      const warns = res.warnings || [];
+      wb.innerHTML = (warns.length
+        ? `<div class="sub-title" style="margin-top:0">Table clipping and range warnings</div><ul class="warn-list">${warns.map(w => `<li><b>${esc(w.element)}</b> (${esc(w.code)}): ${esc(w.message)}</li>`).join("")}</ul>`
+        : `<div class="results-empty" style="padding:12px 0 4px;text-align:left">No table clipping warnings for the last solve.</div>`)
+        + (res.converged ? "" : `<div class="notice error">${esc(res.message)} Residuals: pressure ${(res.maxPressureResidual || 0).toExponential(2)} in. w.g., flow ${(res.maxFlowResidual || 0).toExponential(2)} CFM.</div>`);
+      $("tabWarnings").innerHTML = "Notes &amp; Warnings" + (warns.length ? ` <span class="count-pill warn">${warns.length}</span>` : "");
+
+      metr.total = res.totalPressure.toFixed(4) + ' <small>in. w.g.</small>';
+      metr.totalSub = res.converged ? `at ${esc(env.inlet.toLocaleString())} ACFM inlet` : "Not balanced";
+      metr.st = res.converged ? "Converged" : "Failed";
+      metr.stSub = `${res.iterations} iterations · ${res.timeMs} ms`;
+      metr.net = `${model.length} <small>elements</small>`;
+      metr.netSub = `${res.nodeOrder.length} nodes` + (res.hasHeat ? ` · exit air ${res.nodeTemps[END_NODE].toFixed(1)} °F` : "");
+      if (topLoss) { metr.top = esc(topLoss.id); metr.topSub = `${topLoss.loss.toFixed(4)} in. w.g. · ${fmtFlow(topLoss.flow)} ACFM`; }
+      applyMetrics(metr);
+      renderDiagram();
+
+      const p = $("printSummary");
+      p.textContent = `Inlet ${env.inlet} ACFM · ${env.temp_f} °F · ${env.rh_pct}% RH · ${env.elevation_ft} ft elevation · roughness ${env.roughness_ft} ft · Required fan static pressure ${res.totalPressure.toFixed(4)} in. w.g.`;
+      updateBadges();
+    }
+    function applyMetrics(m) {
+      $("mTotal").innerHTML = m.total; $("mTotalSub").innerHTML = m.totalSub;
+      $("mStatus").innerHTML = m.st; $("mStatusSub").innerHTML = m.stSub;
+      $("mNet").innerHTML = m.net; $("mNetSub").innerHTML = m.netSub;
+      $("mTop").innerHTML = m.top; $("mTopSub").innerHTML = m.topSub;
+    }
+    ["results", "nodes"].forEach(which => {
+      $(which === "results" ? "resultsBody" : "nodesBody").addEventListener("click", e => {
+        const th = e.target.closest("th[data-sort]"); if (!th) return;
+        const cur = ui.sort[which], key = th.dataset.sort;
+        ui.sort[which] = cur && cur.key === key ? (cur.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 };
+        renderResults();
+      });
+    });
+
+    // ======================================================================
+    // Diagram
+    // ======================================================================
+    const DG = { color: "loss", labels: "key", zoom: null };
+    const DG_RAMP = ["#9fb6d3", "#7fa3c9", "#e8c36a", "#f08a3c", "#d9480f", "#9c1c0b"];
+    const DG_GLYPH = { STATIC: "K", CD3_2: "E", CD3_3: "E", CR3_5: "E", CR3_6: "E", CR3_8: "F", CR3_10: "T", ED5_5: "Y", SR5_22: "Y", SR5_24: "Y" };
+    const DG_DX = 56, DG_DY = 40, DG_PADX = 84, DG_PADY = 46;
+    function dgRamp(t) {
+      t = Math.max(0, Math.min(1, t)) * (DG_RAMP.length - 1);
+      const i = Math.min(DG_RAMP.length - 2, Math.floor(t)), u = t - i;
+      const h = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+      const a = h(DG_RAMP[i]), b = h(DG_RAMP[i + 1]);
+      return "#" + a.map((v, k) => Math.round(v + (b[k] - v) * u).toString(16).padStart(2, "0")).join("");
+    }
+    function dgVel(m, flow) {
+      if (!(m.w_1 > 0)) return null;
+      const a = m.h_1 <= 0.01 ? Math.PI * Math.pow(m.w_1 / 12, 2) / 4 : (m.w_1 / 12) * (m.h_1 / 12);
+      return a > 0 ? Math.abs(flow) / a : null;
+    }
+    function dgLayout(edges) {
+      const nodes = [...new Set(edges.flatMap(e => [e.from, e.to]))];
+      const out = {}, inn = {};
+      nodes.forEach(n => { out[n] = []; inn[n] = []; });
+      edges.forEach(e => { out[e.from].push(e); inn[e.to].push(e); });
+      const rank = {}; nodes.forEach(n => { rank[n] = 0; });
+      for (let k = 0; k <= nodes.length; k++) {
+        let ch = false;
+        edges.forEach(e => { if (rank[e.to] < rank[e.from] + 1) { rank[e.to] = rank[e.from] + 1; ch = true; } });
+        if (!ch) break;
+      }
+      const L = Math.max(0, ...nodes.map(n => rank[n]));
+      if (rank[END_NODE] !== undefined) rank[END_NODE] = L;
+      for (let it = 0; it < 40; it++) {
+        nodes.forEach(n => {
+          if (n === START_NODE || n === END_NODE || !inn[n].length || !out[n].length) return;
+          const lo = Math.max(...inn[n].map(e => rank[e.from])) + 1;
+          const hi = Math.min(...out[n].map(e => rank[e.to])) - 1;
+          if (hi <= lo) { rank[n] = lo; return; }
+          const nb = inn[n].map(e => rank[e.from]).concat(out[n].map(e => rank[e.to]));
+          const tgt = out[n].length === 1 ? hi : Math.round(nb.reduce((a, b) => a + b, 0) / nb.length);
+          rank[n] = Math.min(hi, Math.max(lo, tgt));
+        });
+      }
+      const cols = {}; nodes.forEach(n => (cols[rank[n]] = cols[rank[n]] || []).push(n));
+      const y = {}; let counter = 0; const seen = new Set();
+      const dfs = n => {
+        if (seen.has(n)) return; seen.add(n);
+        if (!out[n].length) y[n] = counter++;
+        out[n].slice().sort((a, b) => a.to.localeCompare(b.to)).forEach(e => dfs(e.to));
+        if (y[n] === undefined) { const ys = out[n].map(e => y[e.to]).filter(v => v !== undefined); y[n] = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : counter++; }
+      };
+      if (inn[START_NODE]) dfs(START_NODE);
+      nodes.filter(n => !inn[n].length).forEach(dfs);
+      nodes.forEach(dfs);
+      const keys = Object.keys(cols).map(Number).sort((a, b) => a - b);
+      const settle = col => { col.sort((a, b) => y[a] - y[b]); for (let i = 1; i < col.length; i++) if (y[col[i]] < y[col[i - 1]] + 1) y[col[i]] = y[col[i - 1]] + 1; };
+      keys.forEach(k => settle(cols[k]));
+      for (let sweep = 0; sweep < 14; sweep++) {
+        const back = sweep % 2 === 1;
+        (back ? keys.slice().reverse() : keys).forEach(k => {
+          cols[k].forEach(n => {
+            if (n === START_NODE || n === END_NODE) return;
+            const side = back ? out[n].map(e => y[e.to]) : inn[n].map(e => y[e.from]);
+            const other = back ? inn[n].map(e => y[e.from]) : out[n].map(e => y[e.to]);
+            let all = side.length ? side : other;
+            if (sweep > 3) all = side.concat(other);
+            if (all.length) y[n] = all.reduce((a, b) => a + b, 0) / all.length;
+          });
+          settle(cols[k]);
+        });
+      }
+      const ymin = Math.min(...nodes.map(n => y[n])), ymax = Math.max(...nodes.map(n => y[n]));
+      const pos = {};
+      nodes.forEach(n => { pos[n] = { x: DG_PADX + rank[n] * DG_DX, y: DG_PADY + (y[n] - ymin) * DG_DY }; });
+      return { pos, out, width: DG_PADX * 2 + L * DG_DX, height: DG_PADY * 2 + (ymax - ymin) * DG_DY };
+    }
+    function dgData() {
+      const { byId, model, res } = ui.result;
+      const edges = model.filter(m => m.f_node !== m.t_node).map(m => {
+        const r = byId.get(m.element_id) || { flow: 0, loss: 0 };
+        const def = TYPE_DEFS[m.element_type] || {};
+        return { uid: m.uid, id: m.element_id, type: m.element_type, code: def.code || m.element_type, from: m.f_node, to: m.t_node, desc: m.description || "",
+          flow: r.flow, loss: r.loss, vel: dgVel(m, r.flow), tIn: r.tempIn, tOut: r.tempOut, heat: r.heatBtuh || 0, pf: res.nodePressures[m.f_node], pt: res.nodePressures[m.t_node] };
+      });
+      return { edges, res };
+    }
+    function renderDiagram() {
+      const host = $("dgSvgHost"); if (!host) return;
+      if (!ui.result) {
+        host.innerHTML = `<div class="results-empty">No results yet. Click <b>Solve Network</b> to draw the diagram.</div>`;
+        $("dgLegend").innerHTML = ""; return;
+      }
+      const { edges, res } = dgData();
+      if (!edges.length) { host.innerHTML = `<div class="results-empty">No elements to draw.</div>`; return; }
+      const lay = dgLayout(edges);
+      const maxLoss = Math.max(1e-9, ...edges.map(e => Math.abs(e.loss)));
+      const maxQ = Math.max(1e-9, ...edges.map(e => Math.abs(e.flow)));
+      const maxV = Math.max(1e-9, ...edges.map(e => e.vel || 0));
+      const byVel = DG.color === "vel";
+      const colorOf = e => {
+        if (byVel) return e.vel == null ? "#94a3b8" : dgRamp(e.vel / maxV);
+        return e.loss < -1e-9 ? "#3a9e98" : dgRamp(Math.sqrt(Math.abs(e.loss) / maxLoss));
+      };
+      const widthOf = q => 2.2 + 11 * Math.pow(Math.abs(q) / maxQ, 0.75);
+      const branchy = n => lay.out[n].length > 1;
+      let paths = "", marks = "";
+      edges.forEach(e => {
+        const a = lay.pos[e.from], b = lay.pos[e.to];
+        const w = widthOf(e.flow), col = colorOf(e);
+        let d, mx, my;
+        if (Math.abs(a.y - b.y) < 0.5) { d = `M${a.x},${a.y} H${b.x}`; mx = (a.x + b.x) / 2; my = a.y; }
+        else {
+          const half = Math.max(0, Math.min(20, (b.x - a.x) / 2));
+          const near = branchy(e.from) ? a.x + half : b.x - half;
+          d = `M${a.x},${a.y} H${near} V${b.y} H${b.x}`;
+          if (branchy(e.from)) { mx = (near + b.x) / 2; my = b.y; } else { mx = (a.x + near) / 2; my = a.y; }
+          if (Math.abs(b.x - a.x) < 40) { mx = near; my = (a.y + b.y) / 2; }
+        }
+        const dir = b.x >= a.x ? 1 : -1;
+        const g = DG_GLYPH[e.type] || "";
+        let s = `<g class="dg-edge" data-uid="${e.uid}" tabindex="0" role="button" aria-label="${esc(e.id)}, open element row">`;
+        s += `<path class="dg-halo" d="${d}" fill="none" stroke="#2563eb" stroke-width="${w + 8}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
+        if (w > 4.5) s += `<path d="M${mx - 3 * dir},${my - 3.2} l${4.4 * dir},3.2 l${-4.4 * dir},3.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>`;
+        s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="${Math.max(w, 16)}" stroke-linejoin="round"/>`;
+        if (g) s += `<g transform="translate(${mx + 12},${my})"><circle r="7.2" fill="#fff" stroke="#334155" stroke-width="1.3"/><text y="3.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">${g}</text></g>`;
+        const showId = DG.labels === "all" || DG.labels === "values" || (DG.labels === "key" && (e.type !== "DUCT" || Math.abs(e.loss) > 0.012));
+        if (showId) s += `<text x="${mx}" y="${my - w / 2 - 3.5}" text-anchor="middle" font-size="9" fill="#475569" font-weight="600">${esc(e.id)}</text>`;
+        if (DG.labels === "values") s += `<text x="${mx}" y="${my + w / 2 + 10}" text-anchor="middle" font-size="8.5" fill="#64748b">${Math.round(Math.abs(e.flow)).toLocaleString()} cfm · ${e.loss.toFixed(4)}"</text>`;
+        paths += s + "</g>";
+      });
+      Object.keys(lay.pos).forEach(n => {
+        if (n === START_NODE || n === END_NODE) return;
+        const p = lay.pos[n];
+        marks += `<g data-node="${esc(n)}"><circle cx="${p.x}" cy="${p.y}" r="7" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="2.8" fill="#fff" stroke="#64748b" stroke-width="1.2"/></g>`;
+      });
+      const box = (n, left) => {
+        const p = lay.pos[n]; if (!p) return "";
+        const v = res.nodePressures[n];
+        const x = left ? p.x - 64 : p.x;
+        return `<g><rect x="${x}" y="${p.y - 17}" width="64" height="34" rx="6" fill="#0f172a"/><text x="${x + 32}" y="${p.y - 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${n}</text><text x="${x + 32}" y="${p.y + 10}" text-anchor="middle" font-size="9" fill="#cbd5e1">${v == null ? "" : v.toFixed(4) + " in."}</text></g>`;
+      };
+      const W = lay.width + 40, H = lay.height;
+      DG.dims = { W, H };
+      const host_w = host.clientWidth || 1000;
+      const scale = DG.zoom || Math.min(1.6, Math.max(0.35, (host_w - 2) / W));
+      DG.scale = scale;
+      host.innerHTML = `<svg id="dgSvg" width="${Math.round(W * scale)}" height="${Math.round(H * scale)}" viewBox="0 0 ${W} ${H}" font-family="inherit">${paths}${marks}${box(START_NODE, true)}${box(END_NODE, false)}</svg>`;
+      $("dgZoomLabel").textContent = Math.round(scale * 100) + "%";
+      const sw = (a, b) => `<div class="dg-ramp" style="background:linear-gradient(90deg,${DG_RAMP.join(",")})"></div>`;
+      $("dgLegend").innerHTML = byVel
+        ? `<span>Colour: velocity (at element inlet)</span><span>0</span>${sw()}<span>${Math.round(maxV).toLocaleString()} fpm</span>`
+        : `<span>Colour: pressure loss</span><span>0</span>${sw()}<span>${maxLoss.toFixed(4)} in. w.g.</span><span><i class="dg-swatch" style="background:#3a9e98"></i>regain</span>`;
+      $("dgLegend").innerHTML += `<span class="dg-sep">Thickness = airflow (max ${Math.round(maxQ).toLocaleString()} ACFM)</span><span class="dg-sep">E elbow · T transition · F fitting · Y wye/tee · K fixed loss</span>`;
+      DG.edges = new Map(edges.map(e => [String(e.uid), e]));
+      DG.res = res;
+    }
+    (function dgWire() {
+      const host = $("dgSvgHost"), tip = $("dgTip");
+      const hide = () => { tip.style.display = "none"; };
+      const show = (html, ev) => {
+        tip.innerHTML = html; tip.style.display = "block";
+        const r = $("pane-diagram").getBoundingClientRect();
+        let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
+        x = Math.min(x, r.width - tip.offsetWidth - 8); if (y + tip.offsetHeight > r.height) y = ev.clientY - r.top - tip.offsetHeight - 10;
+        tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+      };
+      host.addEventListener("mousemove", ev => {
+        const g = ev.target.closest(".dg-edge"), nd = ev.target.closest("[data-node]");
+        if (g && DG.edges && DG.edges.get(g.dataset.uid)) {
+          const e = DG.edges.get(g.dataset.uid);
+          show(`<div class="t-head"><b>${esc(e.id)}</b> <span>${esc(e.code)} · ${esc(e.from)} → ${esc(e.to)}</span></div>` +
+            (e.desc ? `<div class="t-desc">${esc(e.desc)}</div>` : "") +
+            `<div class="t-row"><span>Flow</span><b>${fmtFlow(e.flow)} ACFM</b></div>` +
+            `<div class="t-row"><span>Velocity</span><b>${e.vel == null ? "—" : Math.round(e.vel).toLocaleString() + " fpm"}</b></div>` +
+            `<div class="t-row"><span>Loss</span><b class="t-loss">${e.loss.toFixed(4)} in. w.g.</b></div>` +
+            (DG.res && DG.res.hasHeat ? `<div class="t-row"><span>Air temperature</span><b>${e.tIn.toFixed(1)}${e.heat > 0 ? " → " + e.tOut.toFixed(1) : ""} °F</b></div>` : "") +
+            (e.heat > 0 ? `<div class="t-row"><span>Heat added</span><b>${(e.heat / 3412.142).toFixed(2)} kW (${Math.round(e.heat).toLocaleString()} Btu/hr)</b></div>` : "") +
+            `<div class="t-hint">Click to open this element’s row</div>`, ev);
+        } else if (nd && DG.res) {
+          const p = DG.res.nodePressures[nd.dataset.node];
+          show(`<div class="t-head"><b>Node ${esc(nd.dataset.node)}</b></div><div class="t-row"><span>Static pressure</span><b>${p == null ? "—" : p.toFixed(4) + " in. w.g."}</b></div>`, ev);
+        } else hide();
+      });
+      host.addEventListener("mouseleave", hide);
+      host.addEventListener("click", ev => { const g = ev.target.closest(".dg-edge"); if (g) { hide(); goToElement(g.dataset.uid); } });
+      host.addEventListener("keydown", ev => { if (ev.key !== "Enter" && ev.key !== " ") return; const g = ev.target.closest(".dg-edge"); if (g) { ev.preventDefault(); goToElement(g.dataset.uid); } });
+      document.querySelectorAll("#dgColor button").forEach(b => b.addEventListener("click", () => {
+        DG.color = b.dataset.c;
+        document.querySelectorAll("#dgColor button").forEach(x => x.classList.toggle("active", x === b));
+        renderDiagram();
+      }));
+      $("dgLabels").addEventListener("change", e => { DG.labels = e.target.value; renderDiagram(); });
+      const zoom = f => { DG.zoom = Math.max(0.3, Math.min(3, (DG.scale || 1) * f)); renderDiagram(); };
+      $("dgZoomIn").addEventListener("click", () => zoom(1.25));
+      $("dgZoomOut").addEventListener("click", () => zoom(0.8));
+      $("dgFit").addEventListener("click", () => { DG.zoom = null; renderDiagram(); });
+      window.addEventListener("resize", () => { if (ui.tab === "diagram" && !DG.zoom) renderDiagram(); });
+    })();
+
+
+    // ======================================================================
+    // Tabs
+    // ======================================================================
+    function setTab(name) {
+      ui.tab = name;
+      document.querySelectorAll(".table-tabs button").forEach(b => { b.classList.toggle("active", b.dataset.tab === name); b.setAttribute("aria-selected", b.dataset.tab === name); });
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + name));
+      if (name === "diagram") renderDiagram();
+    }
+    document.querySelector(".table-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) setTab(b.dataset.tab); });
+
+    // ======================================================================
+    // CSV + JSON
+    // ======================================================================
+    function csvEscape(v) { const s = String(v == null ? "" : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+    function download(name, text, mime) {
+      const blob = new Blob([text], { type: mime || "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+    function parseCSV(text) {
+      text = text.replace(/^﻿/, "");
+      const rows = []; let row = [], f = "", q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+          else f += c;
+        } else if (c === '"') q = true;
+        else if (c === ",") { row.push(f); f = ""; }
+        else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; rows.push(row); row = []; }
+        else f += c;
+      }
+      if (f !== "" || row.length) { row.push(f); rows.push(row); }
+      return rows.filter(r => r.some(x => String(x).trim() !== ""));
+    }
+    function exportCsv() {
+      const lines = [CSV_COLS.join(",")];
+      state.elements.forEach(e => {
+        lines.push([e.id, e.type, e.from, e.to, e.v.w_1, e.v.h_1, e.v.w_2, e.v.h_2, e.v.ang, e.v.r_1, e.v.no_, e.v.l_1, e.v.k_1, e.v.q_1, e.v.q_u || "kW", e.desc].map(csvEscape).join(","));
+      });
+      download("duct_network_elements.csv", lines.join("\r\n") + "\r\n", "text/csv");
+    }
+    function importCsvText(text, fileName) {
+      const rows = parseCSV(text);
+      if (rows.length < 2) { toast("That CSV has no element rows."); return; }
+      const head = rows[0].map(h => h.trim().toLowerCase());
+      const col = n => head.indexOf(n.toLowerCase());
+      const need = ["Element_ID", "From_Node", "To_Node"].filter(n => col(n) < 0);
+      if (need.length) { toast("CSV is missing column(s): " + need.join(", ")); return; }
+      const get = (r, n) => { const i = col(n); return i < 0 ? "" : String(r[i] == null ? "" : r[i]).trim(); };
+      const parsed = rows.slice(1).map(r => ({
+        id: get(r, "Element_ID"), type: get(r, "Element_Type") || "DUCT", from: get(r, "From_Node"), to: get(r, "To_Node"),
+        desc: get(r, "Description"),
+        v: { w_1: get(r, "w_1"), h_1: get(r, "h_1"), w_2: get(r, "w_2"), h_2: get(r, "h_2"), ang: get(r, "ang"), r_1: get(r, "r_1"), no_: get(r, "no_"), l_1: get(r, "l_1"), k_1: get(r, "k_1"), q_1: get(r, "Heat_Input"), q_u: /btu/i.test(get(r, "Heat_Units")) ? "Btu/hr" : "kW" }
+      }));
+      withUndo(`Imported ${parsed.length} elements from ${fileName}.`, () => {
+        state.elements = rowsToElements(parsed); ui.expanded.clear(); ui.result = null; ui.stale = false;
+        showProblems([], ""); renderAll(); markDirty(true); setStatus("", "");
+      });
+    }
+    function saveJson() {
+      download("duct_network_project.json", JSON.stringify({ app: "duct-network-solver", version: 1, globals: state.globals, elements: state.elements.map(e => ({ id: e.id, type: e.type, from: e.from, to: e.to, desc: e.desc, v: e.v })) }, null, 2), "application/json");
+    }
+    function readFile(input, cb) {
+      const f = input.files && input.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => cb(String(r.result), f.name); r.readAsText(f); input.value = "";
+    }
+    $("btnExportCsv").addEventListener("click", exportCsv);
+    $("btnImportCsv").addEventListener("click", () => $("fileCsv").click());
+    $("fileCsv").addEventListener("change", e => readFile(e.target, importCsvText));
+    $("btnSaveJson").addEventListener("click", saveJson);
+    $("btnLoadJson").addEventListener("click", () => $("fileJson").click());
+    $("fileJson").addEventListener("change", e => readFile(e.target, (text, name) => {
+      let p; try { p = JSON.parse(text); } catch (err) { toast("That file is not valid JSON."); return; }
+      if (!p || !Array.isArray(p.elements)) { toast("That JSON file has no elements list."); return; }
+      withUndo(`Loaded ${p.elements.length} elements from ${name}.`, () => {
+        state.globals = Object.assign({}, DEFAULT_GLOBALS, p.globals || {});
+        state.elements = rowsToElements(p.elements); ui.expanded.clear(); ui.result = null; ui.stale = false;
+        syncGlobalInputs(); showProblems([], ""); renderAll(); markDirty(true); setStatus("", "");
+      });
+    }));
+    $("btnExportResults").addEventListener("click", () => {
+      if (!ui.result) { toast("Solve the network first."); return; }
+      const hh = ui.result.res.hasHeat;
+      const lines = ["Element_ID,Element_Type,From_Node,To_Node,Shape,Flow_ACFM,Velocity_fpm,Loss_inwg," + (hh ? "Air_In_F,Air_Out_F," : "") + "Description"];
+      resultRows().sort((a, b) => a.order - b.order).forEach(r => lines.push([r.id, r.type, r.from, r.to, r.shape, r.flow.toFixed(3), r.vel == null ? "" : r.vel.toFixed(1), r.loss.toFixed(5)].concat(hh ? [r.tIn.toFixed(2), r.tOut.toFixed(2)] : [], [r.desc]).map(csvEscape).join(",")));
+      download("duct_network_results.csv", lines.join("\r\n") + "\r\n", "text/csv");
+    });
+    $("btnExportNodes").addEventListener("click", () => {
+      if (!ui.result) { toast("Solve the network first."); return; }
+      const { res } = ui.result;
+      const lines = ["Node,Static_Pressure_inwg" + (res.hasHeat ? ",Air_Temp_F" : "")].concat(res.nodeOrder.map(n => csvEscape(n) + "," + res.nodePressures[n].toFixed(5) + (res.hasHeat ? "," + res.nodeTemps[n].toFixed(2) : "")));
+      download("duct_network_node_pressures.csv", lines.join("\r\n") + "\r\n", "text/csv");
+    });
+
+    // ---------- toolbar: examples, blank, print ----------
+    $("btnExample").addEventListener("click", () => withUndo("Loaded the example network.", () => {
+      state.globals = Object.assign({}, DEFAULT_GLOBALS); state.elements = rowsToElements(EXAMPLE_ROWS);
+      ui.expanded.clear(); ui.result = null; ui.stale = false; syncGlobalInputs(); showProblems([], ""); renderAll(); markDirty(true); setStatus("", "");
+    }));
+    $("btnNew").addEventListener("click", () => withUndo("Started a blank network.", () => {
+      state.elements = []; ui.expanded.clear(); ui.result = null; ui.stale = false; showProblems([], ""); renderAll(); markDirty(true); setStatus("", "");
+    }));
+    $("btnPrint").addEventListener("click", () => {
+      if (!ui.result) { toast("Solve the network first, then print the results."); return; }
+      window.print();
+    });
+    document.querySelectorAll("[data-g]").forEach(i => i.addEventListener("input", () => { state.globals[i.dataset.g] = i.value; markDirty(); }));
+
+    function renderAll() { renderList(); renderResults(); updateBadges(); }
+
+    // ======================================================================
+    // Start-up
+    // ======================================================================
+    (function init() {
+      let loaded = false;
+      try {
+        const s = localStorage.getItem(STORE_KEY);
+        if (s) {
+          const p = JSON.parse(s);
+          if (p && Array.isArray(p.elements)) {
+            state.globals = Object.assign({}, DEFAULT_GLOBALS, p.globals || {});
+            state.elements = rowsToElements(p.elements); loaded = true;
+          }
+        }
+      } catch (e) { /* ignore */ }
+      if (!loaded) state.elements = rowsToElements(EXAMPLE_ROWS);
+      syncGlobalInputs(); renderAll();
+    })();
+  </script>
+</body>
+</html>
