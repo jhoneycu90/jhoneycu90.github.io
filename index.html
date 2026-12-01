@@ -50,72 +50,74 @@
     .btn:hover { background: #f1f5f9; color: var(--text); }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .btn.primary:hover { background: var(--accent-hover); color: #fff; }
-    .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding: 0; list-style: none; }
-    .facts li { background: var(--accent-soft); color: #1e3a8a; border: 1px solid #bfdbfe; padding: 4px 11px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
 
     /* calculator cards */
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
     .card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
       text-decoration: none; color: inherit; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
     .card:hover { border-color: var(--accent); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12); transform: translateY(-2px); color: inherit; }
     .card .icon { width: 42px; height: 42px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 12px; }
     .card .icon svg { width: 24px; height: 24px; }
     .card h3 { font-size: 1.05rem; margin-bottom: 6px; }
-    .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; flex: 1; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding: 0; list-style: none; }
     .tags li { background: #f1f5f9; color: var(--muted); font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
     .card .open { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
 
-    /* about */
-    .panel { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; }
-    .about-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; }
-    .about-grid p { margin: 0 0 12px; }
-    .about-grid p:last-child { margin-bottom: 0; }
-    .side-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 700; margin: 0 0 8px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 18px; list-style: none; }
-    .chips li { background: #f1f5f9; border: 1px solid var(--border-soft); padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 500; }
+    /* pitch */
+    .epigraph { margin: 0 0 14px; padding: 14px 18px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; max-width: 62ch; }
+    .epigraph p { margin: 0; font-size: 1.15rem; font-weight: 600; color: #1e3a8a; line-height: 1.4; }
+    .epigraph .word { font-weight: 800; }
+    .epigraph .pos { font-style: italic; font-weight: 500; color: var(--muted); }
 
-    /* resume */
-    .resume-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
-    .resume h3.r-section { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--accent); border-bottom: 1px solid var(--border-soft); padding-bottom: 6px; margin: 28px 0 14px; }
-    .resume h3.r-section:first-of-type { margin-top: 0; }
-    .r-name { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
-    .r-contact { color: var(--muted); font-size: 0.9rem; margin: 2px 0 16px; }
-    .job { display: grid; grid-template-columns: 9.5rem 1fr; gap: 4px 24px; margin-bottom: 20px; }
-    .job .when { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; padding-top: 2px; }
-    .job h4 { margin: 0; font-size: 1rem; }
-    .job .org { color: var(--muted); font-size: 0.9rem; margin-bottom: 6px; }
-    .job ul, .edu ul { margin: 0; padding-left: 18px; font-size: 0.92rem; }
-    .job li, .edu li { margin-bottom: 3px; }
-    .comp { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 24px; padding: 0; margin: 0; list-style: none; font-size: 0.92rem; }
-    .comp li { padding-left: 16px; position: relative; }
-    .comp li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-    .comp b { font-weight: 700; }
-    .edu h4 { margin: 0; font-size: 1rem; }
-    .edu .org { color: var(--muted); font-size: 0.9rem; margin-bottom: 6px; }
+    /* hero layout: pitch on the left, method stacked on the right (below the pitch on narrow screens) */
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 40px; align-items: center; }
+
+    /* method graphic */
+    .method-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+    .method { display: grid; grid-template-columns: 1fr; gap: 26px; list-style: none; margin: 0; padding: 0; }
+    .method li { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: row; align-items: center; gap: 12px; box-shadow: var(--shadow); }
+    .method li:not(:last-child)::after { content: ""; position: absolute; left: 50%; bottom: -24px; width: 22px; height: 22px; margin-left: -11px; transform: rotate(90deg); background: var(--accent);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h15M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h15M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .method .step-top { display: flex; align-items: center; gap: 12px; flex: none; }
+    .method .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; }
+    .method .ico { width: 38px; height: 38px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+    .method .ico svg { width: 22px; height: 22px; }
+    .method .label { font-weight: 700; font-size: 0.95rem; line-height: 1.3; }
+
+    /* card story prompts */
+    .story { display: grid; gap: 10px; margin: 0 0 14px; flex: 1; }
+    .story-label { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); margin-bottom: 2px; }
+    .story p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+    .story p.todo { background: #fffbeb; border: 1px dashed #f59e0b; color: #92400e; padding: 8px 10px; border-radius: 6px; }
+
+    .panel { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; }
 
     /* contact + footer */
-    .contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
     footer { margin-top: 36px; text-align: center; font-size: 0.8rem; color: var(--muted); }
 
     @media (max-width: 760px) {
       .hero { padding: 28px 20px; }
-      .about-grid { grid-template-columns: 1fr; gap: 20px; }
-      .job { grid-template-columns: 1fr; }
       .panel { padding: 20px; }
+    }
+    /* narrower than ~920px: the method moves directly under the pitch, as a row of four */
+    @media (max-width: 920px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+      .method { grid-template-columns: repeat(4, 1fr); gap: 0; }
+      .method li { margin-right: 26px; flex-direction: column; align-items: stretch; gap: 10px; }
+      .method li:last-child { margin-right: 0; }
+      .method .step-top { justify-content: space-between; }
+      .method li:not(:last-child)::after { left: auto; right: -24px; bottom: auto; top: 50%; margin: -11px 0 0 0; transform: none; }
+    }
+    /* phones: stack the four steps again */
+    @media (max-width: 640px) {
+      .method { grid-template-columns: 1fr; gap: 26px; }
+      .method li { margin-right: 0; flex-direction: row; align-items: center; gap: 12px; }
+      .method .step-top { justify-content: flex-start; }
+      .method li:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -24px; margin: 0 0 0 -11px; transform: rotate(90deg); }
     }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .card { transition: none; } .card:hover { transform: none; } }
 
-    /* "Print resume" prints only the resume section */
-    @media print {
-      body.print-resume > *:not(.wrap), body.print-resume .wrap > *:not(#resume) { display: none !important; }
-      body.print-resume { background: #fff; padding: 0; }
-      body.print-resume #resume { padding: 0; }
-      body.print-resume #resume .panel { border: none; box-shadow: none; padding: 0; }
-      body.print-resume .no-print { display: none !important; }
-      body.print-resume .job { break-inside: avoid; }
-      @page { margin: 0.6in; }
-    }
   </style>
 <!-- PORTFOLIO-NAV-STYLE:START -->
 <style>
@@ -144,20 +146,31 @@
 <div class="wrap">
 
   <header class="hero" id="top">
-    <p class="eyebrow">Engineering portfolio</p>
-    <h1>Jonathan A. Honeycutt</h1>
-    <p class="role">Mechanical Engineer · Thermal &amp; Fluid Systems</p>
-    <p class="pitch">A collection of browser-based calculators for thermal and fluid problems: psychrometrics, heat exchangers, duct networks and data fitting. Each one runs entirely in the page, with no installation and no data leaving your computer.</p>
-    <div class="btn-row">
-      <a class="btn primary" href="#calculators">Explore the calculators</a>
-      <a class="btn" href="#resume">View resume</a>
-      <a class="btn" href="#contact">Get in touch</a>
+    <div class="hero-grid">
+      <div class="hero-main">
+      <p class="eyebrow">Engineering portfolio</p>
+      <h1>Jonathan A. Honeycutt</h1>
+      <p class="role">Mechanical Engineer · Thermal &amp; Fluid Systems</p>
+      <blockquote class="epigraph">
+        <p><span class="word">en·gi·neer</span> <span class="pos">(n.)</span> — Someone who has forgotten more math than most people know.</p>
+      </blockquote>
+      <p class="pitch">People often joke that engineers are smart yet surprisingly forgetful—and I won’t argue with that. Over my mechanical engineering career, my past calculations ended up scattered across notebooks, Excel VBA, MATLAB/Octave, and Python. Tracking down old work when I needed a quick answer or wanted to share my portfolio was always harder than it should be, so I prototyped a simpler way forward. This site turns those hard-won formulas into a portable, browser-based toolkit that runs anywhere with zero installs and zero data uploads—serving as both my daily workbench and a live look at how I solve real-world problems.</p>
+      <div class="btn-row">
+        <a class="btn primary" href="#calculators">Explore the calculators</a>
+        <a class="btn" href="HoneycuttJonathan_Resume.pdf" download>Download resume (PDF)</a>
+        <a class="btn" href="mailto:jonathan.honeycutt@outlook.com">jonathan.honeycutt@outlook.com</a>
+      </div>
+      </div>
+      <aside class="method-wrap" aria-label="How I work">
+        <p class="method-title">How I work</p>
+        <ol class="method" aria-label="Engineering method">
+          <li><span class="step-top"><span class="num">1</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></span></span><span class="label">Identify the problem</span></li>
+          <li><span class="step-top"><span class="num">2</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6 17c3-2 4-9 8-9 2 0 3 1.5 5 3"/></svg></span></span><span class="label">Model the physics</span></li>
+          <li><span class="step-top"><span class="num">3</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.500L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4.500L20 15"/><path d="M20 20v-5h-5"/></svg></span></span><span class="label">Optimize with iterations</span></li>
+          <li><span class="step-top"><span class="num">4</span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg></span></span><span class="label">Validate with real-world testing</span></li>
+        </ol>
+      </aside>
     </div>
-    <ul class="facts" aria-label="Highlights">
-      <li>8+ years in thermal &amp; heat transfer</li>
-      <li>5 interactive calculators</li>
-      <li>Python · MATLAB · VBA · JavaScript</li>
-    </ul>
   </header>
 
   <section id="calculators" aria-labelledby="calc-h">
@@ -168,8 +181,11 @@
 
       <a class="card" href="Evaporative_Cooling.html">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4.2 6 7.2 6 11a6 6 0 0 1-12 0c0-3.800 3-6.800 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/></svg></div>
-        <h3>Evaporative Cooling Performance Chart</h3>
-        <p>A colour-coded matrix of supply-air dry bulb, wet bulb and exhaust relative humidity across a range of inlet conditions. Set the saturation effectiveness, airflow and site elevation.</p>
+        <h3>Evaporative Cooling Psychrometric Chart</h3>
+        <div class="story">
+          <div><span class="story-label">The problem</span><p>I needed to cut the compressor cooling capacity of a portable cooling system that ships to very different places. Some sites required little cooling and while others 4 or 5 times more. Sizing the compressor for the worst case would have meant a much larger unit that sits mostly unused.</p></div>
+          <div><span class="story-label">The approach</span><p>Set the inlet temperature, humidity, elevation, airflow and saturation effectiveness, and the chart shows the supply-air dry bulb, wet bulb and exhaust humidity across a whole range of conditions. That shows how much cooling evaporation can do for free in each climate, and how much is left for the compressor.</p></div>
+        </div>
         <ul class="tags"><li>Psychrometrics</li><li>HVAC</li><li>Chart</li></ul>
         <span class="open">Open calculator →</span>
       </a>
@@ -177,7 +193,10 @@
       <a class="card" href="Dehumidification.html">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8c2-2 4-2 6 0s4 2 6 0 3-1.500 4-1"/><path d="M4 13c2-2 4-2 6 0s4 2 6 0 3-1.500 4-1"/><path d="M4 18c2-2 4-2 6 0s4 2 6 0 3-1.500 4-1"/></svg></div>
         <h3>Dehumidifier Psychrometric Enthalpy Breakdown</h3>
-        <p>Latent, sensible and compressor reheat enthalpy across the entering, post-evaporator and leaving air states of a hot-gas-reheat dehumidifier, including cold-start heating.</p>
+        <div class="story">
+          <div><span class="story-label">The problem</span><p>In a compact portable system the air-conditioning load was high, but the dehumidification and heating loads were small. A separate heating element would have added more electrical hardware to an already cramped enclosure.</p></div>
+          <div><span class="story-label">The approach</span><p>A hot-gas reheat coil does both jobs. The calculator follows the air through the evaporator and reheat coil and splits the enthalpy into latent, sensible and compressor reheat. The compressor is modeled from approach temperatures instead of a performance table. The tool shows how much heat the reheat coil delivers, including cold starts at 32 °F with no condensation.</p></div>
+        </div>
         <ul class="tags"><li>Psychrometrics</li><li>Refrigeration</li><li>Energy balance</li></ul>
         <span class="open">Open calculator →</span>
       </a>
@@ -185,15 +204,21 @@
       <a class="card" href="Duct_Network_Solver.html">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h6l3-6h9"/><path d="M9 12l3 6h9"/><path d="M9 12h12"/></svg></div>
         <h3>Duct Network Pressure Solver</h3>
-        <p>Balances airflow and static pressure through a branched duct network and reports the fan static pressure required. Includes a network diagram, CSV import and export, and fitting-loss tables.</p>
+        <div class="story">
+          <div><span class="story-label">The problem</span><p>Static pressure had to stay low in a cramped space. The CRAC unit was never meant to be connected to ductwork, so every added pressure drop cost airflow and fan capacity.</p></div>
+          <div><span class="story-label">The approach</span><p>The network is described as elements joined at nodes, and the solver balances airflow and pressure through every branch at once. The result is the fan static pressure required, with the biggest losses called out and a diagram of the network. Layouts and fittings can be compared in seconds. Results were checked against an independent script and hand calculations.</p></div>
+        </div>
         <ul class="tags"><li>Fluid flow</li><li>Ductwork</li><li>Network solver</li></ul>
         <span class="open">Open calculator →</span>
       </a>
 
       <a class="card" href="Shell%26Tube_HeatX.html">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M3 10H1M3 14H1M21 10h2M21 14h2"/><circle cx="9" cy="12" r="1.200"/><circle cx="12.500" cy="12" r="1.200"/><circle cx="16" cy="12" r="1.200"/></svg></div>
-        <h3>Shell &amp; Tube Heat Exchanger Performance Calculator</h3>
-        <p>Cooling and sizing matrix for an autoclave nitrogen vent-gas cooler with a SCH 40 shell. Shows required length and water outlet temperature across flow and geometry options.</p>
+        <h3>Shell &amp; Tube Heat Exchanger Sizing Calculator</h3>
+        <div class="story">
+          <div><span class="story-label">The problem</span><p>If an autoclave ever vented its nitrogen immediately, before the cool-down stage, the hot gas could burn out the gaskets and valve seals downstream. I needed to size a heat exchanger big enough to protect them while keeping it practical to fabricate.</p></div>
+          <div><span class="story-label">The approach</span><p>The calculator checks flow and exchanger geometry for a SCH 40 shell and shows required length and water outlet temperature across the options. That makes it easy to find the smallest exchanger that still does the job and can be built.</p></div>
+        </div>
         <ul class="tags"><li>Heat transfer</li><li>Heat exchangers</li><li>Sizing</li></ul>
         <span class="open">Open calculator →</span>
       </a>
@@ -201,7 +226,10 @@
       <a class="card" href="Engineering_Curve_Fitter.html">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 16c3-1 4-8 8-8 2 0 3 1 5 2"/><circle cx="6" cy="16" r="1" fill="currentColor"/><circle cx="11" cy="9" r="1" fill="currentColor"/><circle cx="17" cy="9.500" r="1" fill="currentColor"/></svg></div>
         <h3>Engineering Curve Fitter</h3>
-        <p>Enter one or more data series, fit curves and plot them with adjustable titles, axis limits, steps and gridlines. Export the data as CSV, save a project file or print to PDF.</p>
+        <div class="story">
+          <div><span class="story-label">The problem</span><p>I often need to turn tabulated data into a curve and an equation. Building graphs in Excel takes many clicks, and I don't always have access to Microsoft tools. Excel also has no built-in fits for many of the equations used throughout physics because they need an iterative solver.</p></div>
+          <div><span class="story-label">The approach</span><p>Paste in the data, and the tool fits the curve, including those iteratively solved equations, and shows the equation and R². You control the chart titles, axes and gridlines, and can save the project or export the data.</p></div>
+        </div>
         <ul class="tags"><li>Data</li><li>Curve fitting</li><li>Charting</li></ul>
         <span class="open">Open calculator →</span>
       </a>
@@ -209,180 +237,11 @@
     </div>
   </section>
 
-  <section id="about" aria-labelledby="about-h">
-    <p class="eyebrow">About</p>
-    <h2 class="section-title" id="about-h">About me</h2>
-    <div class="panel about-grid">
-      <div>
-        <p>I'm a mechanical engineer in the Dallas–Fort Worth area who works on thermal and fluid systems. Today that means designing and validating air-cooled, water/glycol-cooled, DX and dry-cooler systems for RF transmitters, with cooling loads in the tens to hundreds of kilowatts.</p>
-        <p>I started in the field, installing and repairing pumps, motors and electrical panels, then went on to earn a B.S. in Mechanical Engineering from the University of Texas at Arlington. That background still shapes how I work: I like designs that can be built, tested and serviced, not only ones that look right on paper.</p>
-        <p>These calculators grew out of the hand calculations and scripts I use for thermal and fluid work in Python, MATLAB and VBA. I've turned them into small browser tools so anyone can use them without installing anything.</p>
-      </div>
-      <div>
-        <h3 class="side-title">Focus areas</h3>
-        <ul class="chips"><li>Heat transfer</li><li>Fluid systems</li><li>Thermal design</li><li>Pressure vessels &amp; piping</li><li>Stress analysis</li><li>Test &amp; validation</li></ul>
-        <h3 class="side-title">Tools</h3>
-        <ul class="chips"><li>Python</li><li>MATLAB</li><li>VBA</li><li>Inventor</li><li>Nastran</li><li>Autodesk CFD</li><li>Ansys</li><li>SolidWorks</li></ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="resume" class="resume" aria-labelledby="resume-h">
-    <div class="resume-head no-print">
-      <div>
-        <p class="eyebrow">Resume</p>
-        <h2 class="section-title" id="resume-h" style="margin:0">Experience &amp; education</h2>
-      </div>
-      <div class="btn-row">
-        <a class="btn" href="HoneycuttJonathan_Resume.pdf" download>Download PDF</a>
-        <button class="btn primary" type="button" id="printResume">Print resume</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="r-name">Jonathan A. Honeycutt</div>
-      <div class="r-contact">Grand Prairie, TX · <a href="mailto:jonathan.honeycutt@outlook.com">jonathan.honeycutt@outlook.com</a></div>
-
-      <h3 class="r-section">Summary</h3>
-      <p style="margin:0">Mechanical Engineer with 8+ years of progressive experience in thermal and heat transfer analysis, stress analysis, CFD, and mechanical design for thermal, electromechanical, and pressure-bearing systems. Experienced in applying conduction, convection, and radiation fundamentals through hand calculations and MATLAB models, supporting hands-on testing, and documenting results in formal reports and presentations for cross-functional teams. Known for structured problem-solving and delivering reliable, cost-effective designs from concept through production. Seeking a Lead Thermal Engineer role to apply deep experience in thermal systems, mechanical reliability, and cross-functional engineering support.</p>
-
-      <h3 class="r-section">Core competencies</h3>
-      <ul class="comp">
-        <li><b>Thermal &amp; heat transfer analysis:</b> conduction, natural and forced convection, radiation</li>
-        <li><b>Fluid systems design and analysis:</b> water, glycol, air, and hydraulic systems</li>
-        <li><b>Coding:</b> Python, VBA, and MATLAB for thermal and fluid calculations</li>
-        <li><b>CAD/CAE:</b> Inventor, Inventor Nastran, Autodesk CFD, Ansys, and SolidWorks</li>
-        <li><b>Design:</b> mechanical and electromechanical systems</li>
-        <li><b>Stress analysis:</b> static linear and nonlinear, transient, vibrational, and fatigue</li>
-        <li><b>Design for Manufacturing &amp; Assembly (DFMA)</b></li>
-        <li><b>Codes:</b> ASME BPVC Section VIII and B31.3 (pressure vessel and piping design and analysis)</li>
-      </ul>
-
-      <h3 class="r-section">Professional experience</h3>
-
-      <div class="job">
-        <div class="when">11/2022 – Present</div>
-        <div>
-          <h4>Mechanical Engineer III</h4>
-          <div class="org">Continental Electronics · Dallas, TX</div>
-          <ul>
-            <li>Mechanical engineer for thermal, electromechanical, and RF-related systems.</li>
-            <li>Designed and validated air and closed-loop water/glycol-cooled DX, RTU, and dry cooler thermal systems using principles of heat transfer, mechanics, and materials for RF transmitters to deliver cooling on the order of tens and hundreds of kilowatts.</li>
-            <li>Conducted thermal and structural analyses to evaluate system capability under extreme temperature, humidity, and vibrational operating conditions.</li>
-            <li>Developed test plans, feasibility studies, and verification methods to confirm cooling system performance and reliability under MIL-STD-810H testing.</li>
-            <li>Improved manufacturability and reduced lead times by evaluating assembly methods, material selection, and cost-driven design tradeoffs.</li>
-            <li>Authored engineering reports, proposals, and customer-facing documentation; delivered technical presentations to cross-functional teams.</li>
-            <li>Supported quality assurance through test method development and inspection of fabricated assemblies.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="job">
-        <div class="when">01/2021 – 11/2022</div>
-        <div>
-          <h4>Mechanical Engineer – Thermal Systems</h4>
-          <div class="org">Walton Process Technologies · Mansfield, TX</div>
-          <ul>
-            <li>Focused on thermal equipment, heat exchangers, and pressure-bearing systems.</li>
-            <li>Designed and optimized heat exchangers by programming heat transfer models in MATLAB and iterating geometry for maximum efficiency and manufacturability.</li>
-            <li>Performed thermal loss evaluations using infrared imaging to estimate operational cost and improve insulation strategies.</li>
-            <li>Conducted static and dynamic stress analyses using Inventor Nastran to ensure safety and minimize material usage.</li>
-            <li>Executed piping stress analyses per ASME B31.3 using Start-Prof.</li>
-            <li>Produced 3D models, fabrication drawings, and engineering documentation for production.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="job">
-        <div class="when">01/2017 – 04/2019</div>
-        <div>
-          <h4>Engineering Technician / Mechanical Systems Specialist</h4>
-          <div class="org">SDL Citadel LLC · Grand Prairie, TX</div>
-          <ul>
-            <li>Supported design, instrumentation, and system integration for gasification equipment.</li>
-            <li>Modeled mechanical components and assemblies in SolidWorks.</li>
-            <li>Performed mass balance and airflow calculations using Excel VBA.</li>
-            <li>Installed and troubleshot mechanical, electrical, and instrumentation systems.</li>
-            <li>Developed SOPs and assembly instructions, and trained new technicians.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="job">
-        <div class="when">12/2019 – 08/2020</div>
-        <div>
-          <h4>Manufacturing Intern</h4>
-          <div class="org">Nestlé Waters North America · Dallas, TX</div>
-          <ul><li>Improved batch mixing process flow and trained operators on SAP EWM.</li></ul>
-        </div>
-      </div>
-
-      <div class="job">
-        <div class="when">06/2016 – 12/2016</div>
-        <div>
-          <h4>Manufacturing Technician – Electromechanical Equipment</h4>
-          <div class="org">Laitram Machinery Inc · Zhanjiang, China</div>
-          <ul>
-            <li>Supported installation and commissioning of automated food processing equipment.</li>
-            <li>Led a team of 4–6 operators and ensured proper system operation and maintenance.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="job">
-        <div class="when">2006 – 2016</div>
-        <div>
-          <h4>Field Technician / Handyman (Early Career)</h4>
-          <div class="org">Old Faithful Fountains / Self-employed</div>
-          <ul>
-            <li>Installed and repaired pumps, motors, electrical panels, and residential mechanical systems.</li>
-            <li>Developed strong hands-on troubleshooting and customer-facing communication skills.</li>
-          </ul>
-        </div>
-      </div>
-
-      <h3 class="r-section">Education</h3>
-      <div class="job edu">
-        <div class="when">2020</div>
-        <div>
-          <h4>Bachelor of Science in Mechanical Engineering</h4>
-          <div class="org">University of Texas at Arlington · GPA 3.4</div>
-          <ul>
-            <li>Composite wheel design for UTA Racing (FiberSim)</li>
-            <li>Competed in the UTA 3D Printed Aircraft Competition</li>
-            <li>ASME Student Chapter Social Chair</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="contact" aria-labelledby="contact-h" class="no-print">
-    <p class="eyebrow">Contact</p>
-    <h2 class="section-title" id="contact-h">Let's talk</h2>
-    <div class="panel contact">
-      <p style="margin:0;max-width:60ch">Questions about a calculator, or interested in working together? Email is the best way to reach me.</p>
-      <a class="btn primary" href="mailto:jonathan.honeycutt@outlook.com">jonathan.honeycutt@outlook.com</a>
-    </div>
-  </section>
-
-  <footer class="no-print">
+  <footer>
     <p>These calculators are provided for engineering estimation and education. Verify results against applicable codes and standards before relying on them for design.</p>
     <p><a href="#top">Back to top ↑</a></p>
   </footer>
 </div>
 
-<script>
-  (function () {
-    var btn = document.getElementById("printResume");
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      document.body.classList.add("print-resume");
-      var done = function () { document.body.classList.remove("print-resume"); window.removeEventListener("afterprint", done); };
-      window.addEventListener("afterprint", done);
-      window.print();
-    });
-  })();
-</script>
 </body>
 </html>
